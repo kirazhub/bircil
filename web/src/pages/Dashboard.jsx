@@ -122,18 +122,7 @@ export default function Dashboard() {
         )}
         <div className="list">
           {dash.karlilik.map((k) => (
-            <div key={k.ay} className="row kar">
-              <div>
-                <strong>{k.ay.replace('-', ' ')}</strong>
-                <div className="muted">Satış {fmtTLDiren(k.satis)} · Malzeme {fmtTLDiren(k.malzeme)} · Gider {fmtTLDiren(k.gider)} · KDV {fmtTLDiren(k.kdv)}</div>
-              </div>
-              <div className="kar-right">
-                <div className={'kar-oran ' + (k.oran >= 0 ? 'pos' : 'neg')}>
-                  %{(k.oran > 0 ? '+' : '')}{k.oran.toFixed(1)}
-                </div>
-                <div className="muted">{fmtTLDiren(k.brutKar)} net</div>
-              </div>
-            </div>
+            <AySatir key={k.ay} k={k} />
           ))}
         </div>
       </div>
@@ -175,5 +164,39 @@ function KarlilikGrafik({ veri }) {
         <span><i className="dot malz"></i> Malzeme oranı</span>
       </div>
     </div>
+  );
+}
+
+// Ay satırı — tıklayınca detay açılır
+function AySatir({ k }) {
+  const [acik, setAcik] = useState(false);
+  return (
+    <>
+      <div className="row kar clickable" onClick={() => setAcik(!acik)}>
+        <div>
+          <strong>{k.ay.replace('-', ' ')}</strong>
+          <div className="muted">Satış {fmtTLDiren(k.satis)} · malzeme %{k.malzemeOran.toFixed(1)}</div>
+        </div>
+        <div className="kar-right">
+          <div className={'kar-oran ' + (k.oran >= 0 ? 'pos' : 'neg')}>%{k.oran.toFixed(1)}</div>
+          <div className="muted">{fmtTLDiren(k.brutKar)} net · {acik ? '▴' : '▾'}</div>
+        </div>
+      </div>
+      {acik && (
+        <div className="ay-detay">
+          <div className="detay-grid">
+            <span>Satış</span><b>{fmtTLDiren(k.satis)}</b>
+            <span>Malzeme</span><b>{fmtTLDiren(k.malzeme)} ({k.malzemeOran.toFixed(1)}%)</b>
+            <span>Personel</span><b>{fmtTLDiren(k.personel)}</b>
+            <span>SGK</span><b>{fmtTLDiren(k.sgk)}</b>
+            <span>Kira</span><b>{fmtTLDiren(k.kira)}</b>
+            <span>Elektrik/SUVoca</span><b>{fmtTLDiren(k.elektrik)}</b>
+            <span>KDV</span><b>{fmtTLDiren(k.kdv)}</b>
+            <span>Toplam Gider</span><b>{fmtTLDiren(k.gider)}</b>
+            <span>NET KÂR</span><b className={k.oran >= 0 ? 'pos' : 'neg'}>{fmtTLDiren(k.brutKar)} (%{k.oran.toFixed(1)})</b>
+          </div>
+        </div>
+      )}
+    </>
   );
 }

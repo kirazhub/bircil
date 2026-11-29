@@ -102,6 +102,16 @@ body {
 .dot.net { background: #15803d; }
 .dot.malz { background: #b45309; }
 
+/* Ay detay */
+.row.clickable { cursor: pointer; }
+.row.clickable:active { background: #f1f5f9; }
+.ay-detay { background: #f8fafc; border-left: 3px solid var(--brand); border-radius: 0 0 10px 10px; padding: 10px 12px; }
+.detay-grid { display: grid; grid-template-columns: 1fr auto; gap: 6px 14px; font-size: 13px; }
+.detay-grid span { color: var(--muted); }
+.detay-grid b { text-align: right; }
+.detay-grid b.pos { color: var(--green); }
+.detay-grid b.neg { color: var(--red); }
+
 /* Lists */
 .list { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
 .row {
