@@ -139,7 +139,7 @@ router.post('/reconcile/run', requireRole('admin'), async (req, res) => {
 });
 
 // GET /api/reconcile/narpos — NarPOS aylık satış özeti
-router.get('/narpos', async (_req, res) => {
+router.get('/reconcile/narpos', async (_req, res) => {
   const r = await query('SELECT * FROM narpos_aylik ORDER BY ay');
   res.json({ aylar: r.rows });
 });
@@ -173,7 +173,7 @@ router.get('/reconcile/supheli-kisi', async (req, res) => {
 });
 
 // GET /api/reconcile/uyarilar?status=acik
-router.get('/uyarilar', async (req, res) => {
+router.get('/reconcile/uyarilar', async (req, res) => {
   const { status, severity, limit = 200, offset = 0 } = req.query;
   const conds = [];
   const params = [];
@@ -192,7 +192,7 @@ router.get('/uyarilar', async (req, res) => {
 });
 
 // POST /api/reconcile/uyarilar/:id/kapat
-router.post('/uyarilar/:id/kapat', requireRole('admin'), async (req, res) => {
+router.post('/reconcile/uyarilar/:id/kapat', requireRole('admin'), async (req, res) => {
   const r = await query(
     `UPDATE uyarilar SET status = 'kapatildi', closed_by = $1, closed_at = now()
      WHERE id = $2 RETURNING *`,
