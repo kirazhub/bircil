@@ -267,11 +267,16 @@ CREATE TABLE IF NOT EXISTS sabit_giderler (
   sgk                 BIGINT NOT NULL DEFAULT 0,   -- aylık SGK, kuruş
   kira                BIGINT NOT NULL DEFAULT 0,   -- aylık kira, kuruş
   elektrik_su_gaz     BIGINT NOT NULL DEFAULT 0,   -- aylık elektrik/su/gaz, kuruş
+  kdv_orani           NUMERIC(6,4) NOT NULL DEFAULT 0.10, -- satışın içindeki etkin KDV oranı (0.10 ≈ %10)
   note                TEXT,
   updated_at          TIMESTAMPTZ NOT NULL DEFAULT now()
 );
-INSERT INTO sabit_giderler(personel, sgk, kira, elektrik_su_gaz, note)
-VALUES (200747900, 110000000, 100000000, 26990000, 'Birçil aylık sabit giderler (PDF raporu)')
+-- Mevcut tablolarda eksik kolonları güvenle ekle (CREATE IF NOT EXISTS kolon eklemez)
+ALTER TABLE sabit_giderler ADD COLUMN IF NOT EXISTS kdv_orani NUMERIC(6,4) NOT NULL DEFAULT 0.10;
+
+-- Varsayılan gider kaydı (kolonlar artık garanti)
+INSERT INTO sabit_giderler(personel, sgk, kira, elektrik_su_gaz, kdv_orani, note)
+VALUES (200747900, 110000000, 100000000, 26990000, 0.10, 'Birçil aylık sabit giderler (PDF raporu)')
 ON CONFLICT DO NOTHING;
 
 COMMIT;

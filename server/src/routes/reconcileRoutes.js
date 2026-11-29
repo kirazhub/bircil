@@ -184,14 +184,15 @@ router.get('/dashboard', async (_req, res) => {
   const bugun = await query(
     `SELECT COALESCE(SUM(amount - COALESCE(discount,0) - COALESCE(iptal,0)),0)::bigint AS ciro FROM adisyonlar WHERE tarih = CURRENT_DATE`
   );
-  // Net kârlılık: satış − (malzeme tahmini + sabit giderler) — PDF raporu metodolojisi
+  // Net kârlılık (KDV düşülmüş): satış − (malzeme tahmini + sabit giderler) − satış×KDV
   const karlilik = await query(
     `SELECT n.ay, n.toplam/100 AS satis,
             COALESCE(m.malzeme/100, 0) AS malzeme,
             COALESCE(s.personel/100, 0) AS personel,
             COALESCE(s.sgk/100, 0) AS sgk,
             COALESCE(s.kira/100, 0) AS kira,
-            COALESCE(s.elektrik_su_gaz/100, 0) AS elektrik
+            COALESCE(s.elektrik_su_gaz/100, 0) AS elektrik,
+            COALESCE(s.kdv_orani, 0.10) AS kdv_orani
      FROM narpos_aylik n
      LEFT JOIN malzeme_tahmini m ON m.ay = n.ay
      CROSS JOIN LATERAL (SELECT * FROM sabit_giderler ORDER BY updated_at DESC LIMIT 1) s
@@ -212,20 +213,26 @@ router.get('/dashboard', async (_req, res) => {
     bekleyenKayit: bekleyen.rows[0].n,
     bugunCiro: bugun.rows[0].ciro / 100,
     karlilik: karlilik.rows.map((r) => {
-      const gider = Number(r.malzeme || 0) + Number(r.personel || 0) + Number(r.sgk || 0) + Number(r.kira || 0) + Number(r.elektrik || 0);
       const satis = Number(r.satis);
-      const kar = satis - gider;
+      const gider = Number(r.malzeme || 0) + Number(r.personel || 0) + Number(r.sgk || 0) + Number(r.kira || 0) + Number(r.elektrik || 0);
+      const kdvOrani = Number(r.kdv_orani) || 0;
+      const kdv = satis * kdvOrani;                       // satışın içindeki KDV
+      const kar = satis - gider - kdv;                    // KDV düşülmüş net kâr
       return {
         ay: r.ay,
         satis,
         gider,
+        kdv,
+        kdvOrani,
         malzeme: Number(r.malzeme || 0),
         personel: Number(r.personel || 0),
         sgk: Number(r.sgk || 0),
         kira: Number(r.kira || 0),
         elektrik: Number(r.elektrik || 0),
-        brutKar: kar,
+        brutKar: kar,        // net kâr (KDV düşülmüş)
         oran: satis ? (kar / satis * 100) : 0,
+        // KDV hariç satış üzerinden de / hizmet sonrası göstermek istenirse:
+        kdvSizSatis: satis - kdv,
       };
     }),
   });
