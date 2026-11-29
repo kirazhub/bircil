@@ -1,0 +1,178 @@
+import { Router } from 'express';
+import { query } from '../db.js';
+import { authUser, requireRole, audit } from '../auth.js';
+
+const router = Router();
+router.use(authUser);
+
+// ---------- Mutabakat (kaçak tespiti) ----------
+
+// Kartlı satış → banka kart/POS girişi eşleşmesi
+async function kartMutabakat({ from, to }) {
+  // Adisyon: kart yöntemiyle kapanan satışlar (indirim düşülmüş net)
+  const ads = await query(
+    `SELECT COALESCE(SUM(amount - COALESCE(discount,0) - COALESCE(iptal,0)),0)::bigint AS kart_satis
+     FROM adisyonlar WHERE odeme = 'kart' AND tarih BETWEEN $1 AND $2`,
+    [from, to]
+  );
+  // Banka: açıklamasında POS/kart geçen girişler — takas günü (post_date) kullanılır
+  const bank = await query(
+    `SELECT COALESCE(SUM(amount),0)::bigint AS kart_giris, COUNT(*)::int AS n
+     FROM transactions
+     WHERE kind = 'credit'
+       AND (post_date BETWEEN $1 AND $2 OR (post_date IS NULL AND entry_date BETWEEN $1 AND $2))
+       AND (description ILIKE '%POS%' OR description ILIKE '%kart%' OR description ILIKE '%kredi%' OR description ILIKE '%terminal%')`,
+    [from, to]
+  );
+  const expected = ads.rows[0].kart_satis;
+  const actual = bank.rows[0].kart_giris;
+  const delta = actual - expected;
+  return { expected, actual, delta, bankCount: bank.rows[0].n };
+}
+
+// Nakit satış vs bankaya yatan nakit
+async function nakitMutabakat({ from, to }) {
+  const ads = await query(
+    `SELECT COALESCE(SUM(amount - COALESCE(discount,0) - COALESCE(iptal,0)),0)::bigint AS nakit_satis
+     FROM adisyonlar WHERE odeme = 'nakit' AND tarih BETWEEN $1 AND $2`,
+    [from, to]
+  );
+  const bank = await query(
+    `SELECT COALESCE(SUM(amount),0)::bigint AS nakit_giris
+     FROM transactions
+     WHERE kind = 'credit' AND entry_date BETWEEN $1 AND $2
+       AND (description ILIKE '%nakit%' OR description ILIKE '%yat%' OR description ILIKE '%tediye%' OR description ILIKE '%döviz%')`,
+    [from, to]
+  );
+  const expected = ads.rows[0].nakit_satis;
+  const actual = bank.rows[0].nakit_giris;
+  return { expected, actual, delta: actual - expected };
+}
+
+// Desen algılama: şüpheli işlemleri topla
+async function desenTara({ from, to }) {
+  const suspicious = [];
+  // 1) Açıklamasız dikkat çekici çıkışlar (yuvarlak + büyük)
+  const yuvarlak = await query(
+    `SELECT id, amount, description, entry_date, account_id FROM transactions
+     WHERE kind='debit' AND entry_date BETWEEN $1 AND $2
+       AND (MOD(amount, 100000) = 0)
+       AND amount >= 100000
+       AND (description IS NULL OR description = '')
+     ORDER BY amount DESC LIMIT 100`,
+    [from, to]
+  );
+  yuvarlak.rows.forEach((r) =>
+    suspicious.push({
+      type: 'yuvarlak_aciklamasiz_cikis',
+      severity: 'yuksek',
+      ref_type: 'transaction',
+      ref_id: r.id,
+      title: `Yuvarlak ve açıklamasız çıkış: ${(r.amount / 100).toLocaleString('tr-TR')} TL`,
+      detail: r.description || '(açıklama yok)',
+    })
+  );
+
+  // 2) Açık (pending) kayıtlar — sınıflandırılmamış
+  const pending = await query(
+    `SELECT t.id, t.amount, t.kind, t.entry_date FROM transactions t
+     WHERE t.pending = TRUE AND t.entry_date BETWEEN $1 AND $2 LIMIT 200`,
+    [from, to]
+  );
+  pending.rows.forEach((r) =>
+    suspicious.push({
+      type: 'bekleyen_kayit',
+      severity: 'orta',
+      ref_type: 'transaction',
+      ref_id: r.id,
+      title: `${r.kind === 'debit' ? 'Çıkış' : 'Giriş'}: ${(r.amount / 100).toLocaleString('tr-TR')} TL onay/klas belirleme bekliyor`,
+    })
+  );
+
+  // 3) Balıkla ilgili çıkışların olağandışı sıklığı / büyüklüğü (basit örnek)
+  // İleride: güne göre, aynı kişiye çok ödeme, kanal değişimi vs.
+
+  return suspicious;
+}
+
+// POST /api/reconcile/run — belirli bir dönem için mutabakat + uyarı üret
+router.post('/reconcile/run', requireRole('admin'), async (req, res) => {
+  const from = req.body?.from;
+  const to = req.body?.to;
+  if (!from || !to) return res.status(400).json({ error: 'from ve to tarihleri gerekli' });
+  const kart = await kartMutabakat({ from, to });
+  const nakit = await nakitMutabakat({ from, to });
+  const desen = await desenTara({ from, to });
+
+  // Özet + uyarılar
+  const uyarilar = [];
+  for (const d of desen) {
+    const r = await query(
+      `INSERT INTO uyarilar(type, severity, ref_type, ref_id, title, detail)
+       VALUES ($1,$2,$3,$4,$5,$6) RETURNING *`,
+      [d.type, d.severity, d.ref_type, d.ref_id, d.title, d.detail || null]
+    );
+    uyarilar.push(r.rows[0]);
+  }
+
+  res.json({
+    period: { from, to },
+    kart,
+    nakit,
+    newUyarilar: uyarilar,
+    summary: {
+      // kart farkı (>%3 komisyon eşiği aşarsa şüphe) — sadece bilgi
+      kartFarkiOrani: kart.expected ? ((kart.delta / kart.expected) * 100).toFixed(2) + '%' : null,
+    },
+  });
+});
+
+// GET /api/reconcile/uyarilar?status=acik
+router.get('/uyarilar', async (req, res) => {
+  const { status, severity, limit = 200, offset = 0 } = req.query;
+  const conds = [];
+  const params = [];
+  if (status) { params.push(status); conds.push(`status = $${params.length}`); }
+  if (severity) { params.push(severity); conds.push(`severity = $${params.length}`); }
+  const where = conds.length ? 'WHERE ' + conds.join(' AND ') : '';
+  params.push(Number(limit), Number(offset));
+  const r = await query(
+    `SELECT * FROM uyarilar ${where} ORDER BY
+       CASE severity WHEN 'yuksek' THEN 0 WHEN 'orta' THEN 1 ELSE 2 END,
+       created_at DESC
+     LIMIT $${params.length - 1} OFFSET $${params.length}`,
+    params
+  );
+  res.json({ uyarilar: r.rows, total: r.rowCount });
+});
+
+// POST /api/reconcile/uyarilar/:id/kapat
+router.post('/uyarilar/:id/kapat', requireRole('admin'), async (req, res) => {
+  const r = await query(
+    `UPDATE uyarilar SET status = 'kapatildi', closed_by = $1, closed_at = now()
+     WHERE id = $2 RETURNING *`,
+    [req.user.id, req.params.id]
+  );
+  if (!r.rows.length) return res.status(404).json({ error: 'Uyarı bulunamadı' });
+  audit({ actorId: req.user.id, action: 'approve', entity: 'uyari', entityId: r.rows[0].id, after: { status: 'kapatildi' } });
+  res.json({ uyari: r.rows[0] });
+});
+
+// GET /api/reconcile/dashboard — ana panel özeti
+router.get('/dashboard', async (_req, res) => {
+  const accounts = await query('SELECT id, bank, code, opening_balance FROM accounts WHERE is_active');
+  const acik = await query(`SELECT COUNT(*)::int AS n FROM uyarilar WHERE status = 'acik'`);
+  const bekleyen = await query(`SELECT COUNT(*)::int AS n FROM transactions WHERE pending = TRUE`);
+  // bugünün adisyon toplamı
+  const bugun = await query(
+    `SELECT COALESCE(SUM(amount - COALESCE(discount,0) - COALESCE(iptal,0)),0)::bigint AS ciro FROM adisyonlar WHERE tarih = CURRENT_DATE`
+  );
+  res.json({
+    accounts: accounts.rows.length ? accounts.rows : [],
+    acikUyari: acik.rows[0].n,
+    bekleyenKayit: bekleyen.rows[0].n,
+    bugunCiro: bugun.rows[0].ciro / 100,
+  });
+});
+
+export default router;

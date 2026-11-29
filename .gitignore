@@ -1,0 +1,24 @@
+# Node
+node_modules/
+dist/
+*.log
+
+# Ortam & veritabanı
+.env
+server/uploads/
+*.sqlite
+*.sqlite3
+
+# Test verileri
+*.xlsx
+*.xls
+*.csv
+!.gitkeep
+server/test/fixtures/*.xlsx
+
+# Sisteme özel
+.DS_Store
+
+# Geçmiş veri (hassas) — repoya ASLA girmemeli
+**/enriched*.json
+**/master_ozet.json

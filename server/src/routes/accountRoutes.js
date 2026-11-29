@@ -1,0 +1,109 @@
+import { Router } from 'express';
+import { query } from '../db.js';
+import { authUser, requireRole, audit } from '../auth.js';
+
+const router = Router();
+
+// Tüm rotalar oturum ister; yazma işlemleri admin
+router.use(authUser);
+
+// GET /api/accounts
+router.get('/', async (_req, res) => {
+  const r = await query('SELECT * FROM accounts ORDER BY bank, code');
+  res.json({ accounts: r.rows });
+});
+
+// GET /api/accounts/:id/summary — hesap özeti (son bakiye, hareket sayısı)
+router.get('/:id/summary', async (req, res) => {
+  const r = await query('SELECT * FROM accounts WHERE id = $1', [req.params.id]);
+  if (!r.rows.length) return res.status(404).json({ error: 'Hesap bulunamadı' });
+  const acc = r.rows[0];
+  const s = await query(
+    `SELECT
+       COUNT(*)::int AS txn_count,
+       COALESCE(SUM(CASE WHEN kind='credit' THEN amount ELSE 0 END),0) AS total_in,
+       COALESCE(SUM(CASE WHEN kind='debit' THEN amount ELSE 0 END),0) AS total_out
+     FROM transactions WHERE account_id = $1`,
+    [acc.id]
+  );
+  res.json({ account: acc, summary: s.rows[0] });
+});
+
+// POST /api/accounts
+router.post('/', requireRole('admin'), async (req, res) => {
+  const { code, bank, branch, iban, account_type, opening_balance } = req.body || {};
+  if (!bank) return res.status(400).json({ error: 'Banka adı gerekli' });
+  const r = await query(
+    `INSERT INTO accounts(code, bank, branch, iban, account_type, opening_balance)
+     VALUES ($1,$2,$3,$4,$5,$6)
+     RETURNING *`,
+    [
+      code || null,
+      bank,
+      branch || null,
+      iban || null,
+      account_type || 'vadesiz',
+      Math.round(Number(opening_balance || 0) * 100),
+    ]
+  );
+  audit({ actorId: req.user.id, action: 'create', entity: 'account', entityId: r.rows[0].id, after: r.rows[0] });
+  res.status(201).json({ account: r.rows[0] });
+});
+
+// PATCH /api/accounts/:id
+router.patch('/:id', requireRole('admin'), async (req, res) => {
+  const { code, bank, branch, iban, account_type, opening_balance, is_active } = req.body || {};
+  const sets = [];
+  const params = [];
+  if (code !== undefined) { params.push(code); sets.push(`code = $${params.length}`); }
+  if (bank !== undefined) { params.push(bank); sets.push(`bank = $${params.length}`); }
+  if (branch !== undefined) { params.push(branch); sets.push(`branch = $${params.length}`); }
+  if (iban !== undefined) { params.push(iban); sets.push(`iban = $${params.length}`); }
+  if (account_type !== undefined) { params.push(account_type); sets.push(`account_type = $${params.length}`); }
+  if (opening_balance !== undefined) { params.push(Math.round(Number(opening_balance) * 100)); sets.push(`opening_balance = $${params.length}`); }
+  if (is_active !== undefined) { params.push(Boolean(is_active)); sets.push(`is_active = $${params.length}`); }
+  if (!sets.length) return res.status(400).json({ error: 'Değişiklik yok' });
+  params.push(req.params.id);
+  const r = await query(
+    `UPDATE accounts SET ${sets.join(', ')}, updated_at = now() WHERE id = $${params.length} RETURNING *`,
+    params
+  );
+  if (!r.rows.length) return res.status(404).json({ error: 'Hesap bulunamadı' });
+  audit({ actorId: req.user.id, action: 'update', entity: 'account', entityId: r.rows[0].id, after: r.rows[0] });
+  res.json({ account: r.rows[0] });
+});
+
+// ---- Kontaklar ----
+
+// GET /api/contacts
+router.get('/contacts', async (_req, res) => {
+  const r = await query(
+    `SELECT c.*, (SELECT COUNT(*) FROM transactions t WHERE t.contact_id = c.id)::int AS txn_count
+     FROM contacts c ORDER BY c.name`
+  );
+  res.json({ contacts: r.rows });
+});
+
+// POST /api/contacts
+router.post('/contacts', requireRole('admin', 'staff'), async (req, res) => {
+  const { type, name, iban, note } = req.body || {};
+  if (!name) return res.status(400).json({ error: 'İsim gerekli' });
+  const r = await query(
+    `INSERT INTO contacts(type, name, normalized, iban, note)
+     VALUES ($1,$2,$3,$4,$5) RETURNING *`,
+    [type || 'person', name, normalizeName(name), iban || null, note || null]
+  );
+  audit({ actorId: req.user.id, action: 'create', entity: 'contact', entityId: r.rows[0].id, after: r.rows[0] });
+  res.status(201).json({ contact: r.rows[0] });
+});
+
+export function normalizeName(name) {
+  return String(name)
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toUpperCase()
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export default router;
