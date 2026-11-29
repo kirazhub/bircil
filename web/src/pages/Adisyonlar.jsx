@@ -16,13 +16,23 @@ export default function Adisyonlar() {
   const [narposBusy, setNarposBusy] = useState(false);
   const narposFile = useRef();
 
-  async function load() {
+  // Tarih filtresi (varsayılan: son ay)
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+
+  async function load(f, t) {
+    const frm = f ?? from;
+    const to2 = t ?? to;
+    const q = new URLSearchParams({ limit: '500' });
+    if (frm) q.set('from', frm);
+    if (to2) q.set('to', to2);
     try {
-      const r = await api.get('/adisyonlar?limit=200');
+      const r = await api.get('/adisyonlar?' + q.toString());
       setList(r.adisyonlar);
     } catch (e) { setErr(e.message); }
   }
   useEffect(() => { load(); }, []);
+  useEffect(() => { load(); }, [from, to]);
 
   async function add(e) {
     e.preventDefault();
@@ -48,7 +58,12 @@ export default function Adisyonlar() {
     try {
       const r = await api.upload('/adisyonlar/narpos-yukle', fd);
       setNarposMsg(`✔ ${file.name}: ${r.gunSayisi} gün → ${r.toplam.toLocaleString('tr-TR', { maximumFractionDigits: 2 })} TL (${r.periyot})`);
-      load();
+      // yüklenen ayı göster
+      if (r.dosyaAy) {
+        setFrom(r.dosyaAy + '-01');
+        setTo(r.dosyaAy + '-31');
+      }
+      load(r.dosyaAy ? r.dosyaAy + '-01' : from, r.dosyaAy ? r.dosyaAy + '-31' : to);
     } catch (ex) { setNarposMsg('✖ ' + ex.message); }
     finally { setNarposBusy(false); if (narposFile.current) narposFile.current.value = ''; }
   }
@@ -56,7 +71,12 @@ export default function Adisyonlar() {
   return (
     <div className="page">
       <h2>Adisyonlar</h2>
-      <p className="muted">{list.length} kayıt · narpos günlük satışlar dahil</p>
+      <p className="muted">{list.length} kayıt gösteriliyor</p>
+      <div className="filters">
+        <label>Başlangıç<input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></label>
+        <label>Bitiş<input type="date" value={to} onChange={(e) => setTo(e.target.value)} /></label>
+        <button className="btn small" onClick={() => { setFrom(''); setTo(''); }}>Temizle</button>
+      </div>
       {err && <div className="err">{err}</div>}
       {canEdit && !showForm && <button className="btn" onClick={() => setShowForm(true)}>+ Adisyon</button>}
 
