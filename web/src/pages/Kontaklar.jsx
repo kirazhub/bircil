@@ -6,6 +6,8 @@ const tip = { person: 'Kişi', firm: 'Firma', supplier: 'Tedarikçi', employee: 
 export default function Kontaklar() {
   const [list, setList] = useState([]);
   const [detay, setDetay] = useState(null);   // açık kontağın detayı
+  const [hepsiAcik, setHepsiAcik] = useState(false);
+  const [aciklar, setAciklar] = useState({});   // hepsi beraber için toggle seti
   const [err, setErr] = useState('');
   const [toplam, setToplam] = useState({ cikis: 0, supheli: 0 });
 
@@ -28,10 +30,32 @@ export default function Kontaklar() {
     } catch (e) { setErr(e.message); }
   }
 
+  // "Hepsi beraber": tüm kontak detaylarını paralel yükle
+  async function hepsiniYukle() {
+    if (!hepsiAcik) {
+      setErr('');
+      try {
+        const sonuclar = await Promise.all(
+          list.slice(0, 40).map((k) => api.get('/accounts/contacts/' + k.id).catch(() => null))
+        );
+        const m = {};
+        sonuclar.forEach((d, i) => { if (d && d.contact) m[d.contact.id] = d; });
+        setAciklar(m);
+        setHepsiAcik(true);
+      } catch (e) { setErr(e.message); }
+    } else {
+      setAciklar({});
+      setHepsiAcik(false);
+    }
+  }
+
   return (
     <div className="page">
       <h2>Kontak / Mutabakat Raporu</h2>
-      <p className="muted">Bir kişi/firmaya dokununca ayrıntısı açılır</p>
+      <p className="muted">Tek tek detay için dokunun · "Hepsi beraber" düğmesi toplu açar</p>
+      <div className="quick2">
+        <button className="btn small" onClick={hepsiniYukle}>{hepsiAcik ? 'Kapat' : 'Hepsi Beraber'}</button>
+      </div>
       {err && <div className="err">{err}</div>}
       {list.length > 0 && (
         <div className="cards small">
@@ -43,7 +67,10 @@ export default function Kontaklar() {
       <div className="list">
         {list.length === 0 && <div className="muted">Henüz kontak verisi yok.</div>}
         {list.map((k) => (
-          <KontakSatir key={k.id} k={k} open={!!(detay && detay.contact.id === k.id)} onToggle={() => acDetay(k.id)} detay={detay} />
+          <KontakSatir key={k.id} k={k}
+            open={!!((detay && detay.contact.id === k.id) || aciklar[k.id])}
+            onToggle={() => acDetay(k.id)}
+            detay={detay || aciklar[k.id] || null} />
         ))}
       </div>
     </div>
