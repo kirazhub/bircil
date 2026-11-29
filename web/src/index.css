@@ -84,17 +84,22 @@ body {
 
 /* Kârlılık grafiği (mobil) */
 .kar-grafik { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 10px 8px; margin-bottom: 10px; }
-.bar-row { display: flex; align-items: stretch; gap: 4px; height: 130px; }
-.bar-col { flex: 1; display: flex; flex-direction: column; min-width: 0; }
-.bar-top { height: 20px; display: flex; align-items: flex-end; justify-content: center; }
+.bar-row { display: flex; align-items: stretch; gap: 3px; height: 118px; }
+.bar-col { flex: 1; display: flex; flex-direction: column; min-width: 0; overflow: hidden; }
+.bar-top { height: 18px; display: flex; align-items: flex-end; justify-content: center; }
 .bar-net { font-size: 9px; font-weight: 700; }
 .bar-net.pos { color: var(--green); }
 .bar-net.neg { color: var(--red); }
-.bar-track { flex: 1; background: #f1f5f9; border-radius: 4px; position: relative; overflow: hidden; }
-.bar-fill { position: absolute; bottom: 0; left: 0; right: 0; background: linear-gradient(180deg, #34d399, #0f766e); border-radius: 4px; }
-.bar-col:nth-child(even) .bar-fill { background: linear-gradient(180deg, #fbbf24, #d97706); }
+.bar-track { flex: 1; background: #f8fafc; border-radius: 4px; position: relative; overflow: hidden; display: flex; align-items: flex-end; justify-content: center; gap: 2px; padding: 0 3px; }
+.bar-fill { width: 34%; border-radius: 3px 3px 0 0; }
+.bar-netbar { background: linear-gradient(180deg, #22c55e, #15803d); }
+.bar-malzeme { background: linear-gradient(180deg, #f59e0b, #b45309); }
 .bar-ay { font-size: 9px; text-align: center; color: var(--muted); margin-top: 3px; }
-.bar-legend { font-size: 10px; text-align: center; margin-top: 6px; }
+.bar-legend { font-size: 10px; display: flex; gap: 14px; justify-content: center; align-items: center; margin-top: 8px; color: var(--muted); }
+.bar-legend span { display: inline-flex; align-items: center; gap: 4px; }
+.dot { width: 9px; height: 9px; border-radius: 2px; display: inline-block; }
+.dot.net { background: #15803d; }
+.dot.malz { background: #b45309; }
 
 /* Lists */
 .list { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }

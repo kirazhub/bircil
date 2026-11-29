@@ -125,30 +125,35 @@ export default function Dashboard() {
   );
 }
 
-// Kârlılık grafiği (mobil uyumlu, saf CSS bar)
+// Kârlılık grafiği (mobil uyumlu, saf CSS bar) — her ay: net kâr + malzeme oranı
 function KarlilikGrafik({ veri }) {
   if (!veri || !veri.length) return null;
   const veriler = [...veri].sort((a, b) => a.ay.localeCompare(b.ay)); // Ocak'tan →
-  const maxKar = Math.max(...veriler.map((k) => k.brutKar), 1);
+  const maxOran = Math.max(...veriler.map((k) => k.oran), 1);
   return (
     <div className="kar-grafik">
       <div className="bar-row">
         {veriler.map((k) => {
-          const yuk = Math.max(6, (k.brutKar / maxKar) * 100);
+          const netYuk = Math.max(6, (Math.max(k.oran, 0) / maxOran) * 100);
+          const malzYuk = Math.max(4, (Math.min(k.malzemeOran, maxOran) / maxOran) * 100);
           return (
-            <div key={k.ay} className="bar-col" title={`${k.ay}: %${k.oran.toFixed(1)} net (${fmtTL(k.brutKar)})`}>
+            <div key={k.ay} className="bar-col">
               <div className="bar-top">
-                <span className={k.oran >= 0 ? 'bar-net pos' : 'bar-net neg'}>{k.oran.toFixed(0)}%</span>
+                <span className="bar-net pos">{k.oran.toFixed(0)}%</span>
               </div>
               <div className="bar-track">
-                <div className="bar-fill" style={{ height: yuk + '%' }} />
+                <div className="bar-fill bar-malzeme" style={{ height: malzYuk + '%' }} title={`${k.ay} malzeme %${k.malzemeOran.toFixed(1)}`} />
+                <div className="bar-fill bar-netbar" style={{ height: netYuk + '%' }} title={`${k.ay} net %${k.oran.toFixed(1)}`} />
               </div>
               <div className="bar-ay">{k.ay.slice(5)}</div>
             </div>
           );
         })}
       </div>
-      <div className="bar-legend muted">Sütun: aylık net kâr oranı (%) · alt: ay</div>
+      <div className="bar-legend">
+        <span><i className="dot net"></i> Net kâr</span>
+        <span><i className="dot malz"></i> Malzeme oranı</span>
+      </div>
     </div>
   );
 }
