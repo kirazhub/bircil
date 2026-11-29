@@ -233,6 +233,23 @@ CREATE TABLE IF NOT EXISTS uyarilar (
   due_at      TIMESTAMPTZ,                -- görev/son tarih takibi
   created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
-CREATE INDEX IF NOT EXISTS idx_uyari_status ON uyarilar(status);
+-- NarPOS aylık satış özeti (gün sonu raporundan)
+CREATE TABLE IF NOT EXISTS narpos_aylik (
+  id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  ay          TEXT UNIQUE NOT NULL,        -- '2026-10'
+  toplam      BIGINT NOT NULL,             -- toplam satış, kuruş
+  kart        BIGINT NOT NULL,             -- kart tahsilat (adişyon), kuruş
+  nakit       BIGINT NOT NULL,             -- nakit tahsilat, kuruş
+  acik        BIGINT NOT NULL DEFAULT 0,
+  iptal       BIGINT NOT NULL DEFAULT 0,
+  indirim     BIGINT NOT NULL DEFAULT 0,
+  ikram       BIGINT NOT NULL DEFAULT 0,
+  adisyon     INT NOT NULL DEFAULT 0,
+  kisi        INT NOT NULL DEFAULT 0,
+  bas         DATE,
+  bit         DATE,
+  meta        JSONB,
+  imported_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
 
 COMMIT;

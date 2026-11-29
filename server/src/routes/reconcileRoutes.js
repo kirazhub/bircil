@@ -9,10 +9,16 @@ router.use(authUser);
 
 // Kartlı satış → banka kart/POS girişi eşleşmesi
 async function kartMutabakat({ from, to }) {
-  // Adisyon: kart yöntemiyle kapanan satışlar (indirim düşülmüş net)
+  // a) Adisyon (elle girilen) kart satışları
   const ads = await query(
     `SELECT COALESCE(SUM(amount - COALESCE(discount,0) - COALESCE(iptal,0)),0)::bigint AS kart_satis
      FROM adisyonlar WHERE odeme = 'kart' AND tarih BETWEEN $1 AND $2`,
+    [from, to]
+  );
+  // b) NarPOS aylık kart özeti (ay sonu "bit" tarihine göre dönemle çakışan aylar)
+  const narpos = await query(
+    `SELECT COALESCE(SUM(kart - COALESCE(iptal,0)),0)::bigint AS kart_satis
+     FROM narpos_aylik WHERE COALESCE(bit, bas) BETWEEN $1 AND $2`,
     [from, to]
   );
   // Banka: açıklamasında POS/kart geçen girişler — takas günü (post_date) kullanılır
@@ -24,10 +30,10 @@ async function kartMutabakat({ from, to }) {
        AND (description ILIKE '%POS%' OR description ILIKE '%kart%' OR description ILIKE '%kredi%' OR description ILIKE '%terminal%')`,
     [from, to]
   );
-  const expected = ads.rows[0].kart_satis;
-  const actual = bank.rows[0].kart_giris;
+  const expected = Number(ads.rows[0].kart_satis) + Number(narpos.rows[0].kart_satis);
+  const actual = Number(bank.rows[0].kart_giris);
   const delta = actual - expected;
-  return { expected, actual, delta, bankCount: bank.rows[0].n };
+  return { expected, actual, delta, bankCount: bank.rows[0].n, fromAdisyon: Number(ads.rows[0].kart_satis), fromNarpos: Number(narpos.rows[0].kart_satis) };
 }
 
 // Nakit satış vs bankaya yatan nakit
@@ -37,6 +43,11 @@ async function nakitMutabakat({ from, to }) {
      FROM adisyonlar WHERE odeme = 'nakit' AND tarih BETWEEN $1 AND $2`,
     [from, to]
   );
+  const narpos = await query(
+    `SELECT COALESCE(SUM(nakit),0)::bigint AS nakit_satis
+     FROM narpos_aylik WHERE COALESCE(bit, bas) BETWEEN $1 AND $2`,
+    [from, to]
+  );
   const bank = await query(
     `SELECT COALESCE(SUM(amount),0)::bigint AS nakit_giris
      FROM transactions
@@ -44,9 +55,9 @@ async function nakitMutabakat({ from, to }) {
        AND (description ILIKE '%nakit%' OR description ILIKE '%yat%' OR description ILIKE '%tediye%' OR description ILIKE '%döviz%')`,
     [from, to]
   );
-  const expected = ads.rows[0].nakit_satis;
-  const actual = bank.rows[0].nakit_giris;
-  return { expected, actual, delta: actual - expected };
+  const expected = Number(ads.rows[0].nakit_satis) + Number(narpos.rows[0].nakit_satis);
+  const actual = Number(bank.rows[0].nakit_giris);
+  return { expected, actual, delta: actual - expected, fromAdisyon: Number(ads.rows[0].nakit_satis), fromNarpos: Number(narpos.rows[0].nakit_satis) };
 }
 
 // Desen algılama: şüpheli işlemleri topla
@@ -125,6 +136,12 @@ router.post('/reconcile/run', requireRole('admin'), async (req, res) => {
       kartFarkiOrani: kart.expected ? ((kart.delta / kart.expected) * 100).toFixed(2) + '%' : null,
     },
   });
+});
+
+// GET /api/reconcile/narpos — NarPOS aylık satış özeti
+router.get('/narpos', async (_req, res) => {
+  const r = await query('SELECT * FROM narpos_aylik ORDER BY ay');
+  res.json({ aylar: r.rows });
 });
 
 // GET /api/reconcile/uyarilar?status=acik
