@@ -18,16 +18,16 @@ async function kartMutabakat({ from, to }) {
   // b) NarPOS aylık kart özeti (ay sonu "bit" tarihine göre dönemle çakışan aylar)
   const narpos = await query(
     `SELECT COALESCE(SUM(kart - COALESCE(iptal,0)),0)::bigint AS kart_satis
-     FROM narpos_aylik WHERE COALESCE(bit, bas) BETWEEN $1 AND $2`,
+     FROM narpos_aylik WHERE bas <= $2 AND COALESCE(bit, bas) >= $1`,
     [from, to]
   );
-  // Banka: açıklamasında POS/kart geçen girişler — takas günü (post_date) kullanılır
+  // Banka: POS/kart girişleri = class 'müşteri_tahsilat' (Garanti) VEYA Denizbank hesabı credit girişleri
   const bank = await query(
-    `SELECT COALESCE(SUM(amount),0)::bigint AS kart_giris, COUNT(*)::int AS n
-     FROM transactions
-     WHERE kind = 'credit'
-       AND (post_date BETWEEN $1 AND $2 OR (post_date IS NULL AND entry_date BETWEEN $1 AND $2))
-       AND (description ILIKE '%POS%' OR description ILIKE '%kart%' OR description ILIKE '%kredi%' OR description ILIKE '%terminal%')`,
+    `SELECT COALESCE(SUM(t.amount),0)::bigint AS kart_giris, COUNT(*)::int AS n
+     FROM transactions t JOIN accounts a ON a.id = t.account_id
+     WHERE t.kind = 'credit'
+       AND (t.post_date BETWEEN $1 AND $2 OR (t.post_date IS NULL AND t.entry_date BETWEEN $1 AND $2))
+       AND (t.class = 'müşteri_tahsilat' OR a.code = '25876188')`,
     [from, to]
   );
   const expected = Number(ads.rows[0].kart_satis) + Number(narpos.rows[0].kart_satis);
@@ -45,14 +45,14 @@ async function nakitMutabakat({ from, to }) {
   );
   const narpos = await query(
     `SELECT COALESCE(SUM(nakit),0)::bigint AS nakit_satis
-     FROM narpos_aylik WHERE COALESCE(bit, bas) BETWEEN $1 AND $2`,
+     FROM narpos_aylik WHERE bas <= $2 AND COALESCE(bit, bas) >= $1`,
     [from, to]
   );
   const bank = await query(
     `SELECT COALESCE(SUM(amount),0)::bigint AS nakit_giris
      FROM transactions
      WHERE kind = 'credit' AND entry_date BETWEEN $1 AND $2
-       AND (description ILIKE '%nakit%' OR description ILIKE '%yat%' OR description ILIKE '%tediye%' OR description ILIKE '%döviz%')`,
+       AND (class = 'nakit' OR description ILIKE '%nakit yat%' OR description ILIKE '%tediye%')`,
     [from, to]
   );
   const expected = Number(ads.rows[0].nakit_satis) + Number(narpos.rows[0].nakit_satis);
