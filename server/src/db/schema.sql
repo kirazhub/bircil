@@ -252,6 +252,19 @@ CREATE TABLE IF NOT EXISTS narpos_aylik (
   imported_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+-- Balıkçı operasyonu aylık raporları (restoran dışı, ayrı kanat)
+CREATE TABLE IF NOT EXISTS balikci_raporlar (
+  id           UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  ay           TEXT UNIQUE NOT NULL,        -- '2026-10'
+  kart_ciro    BIGINT NOT NULL DEFAULT 0,
+  nakit_ciro   BIGINT NOT NULL DEFAULT 0,
+  harcamalar   BIGINT NOT NULL DEFAULT 0,
+  gelen_para   BIGINT NOT NULL DEFAULT 0,
+  kaynak       TEXT,                        -- 'pdf' | 'manual'
+  meta         JSONB,
+  created_at   TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
 -- Kârlılık için ay bazlı malzeme tahmini (PDF raporundan; Birçil, aylık)
 CREATE TABLE IF NOT EXISTS malzeme_tahmini (
   ay          TEXT PRIMARY KEY,            -- '2026-10'

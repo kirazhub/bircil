@@ -259,11 +259,25 @@ router.get('/dashboard', async (_req, res) => {
     return acc;
   }, { satis: 0, malzeme: 0, gider: 0, kdv: 0 });
 
+  // Balıkçı operasyonu özetleri (ayrı kanat — ana kârlılığa karışmaz)
+  const balikci = await query(
+    `SELECT ay, kart_ciro, nakit_ciro, harcamalar, gelen_para FROM balikci_raporlar ORDER BY ay`
+  );
+
   res.json({
     accounts: accounts.rows.map((a) => ({ ...a, son_bakiye: bakiyeMap[a.id] ?? a.opening_balance })),
     acikUyari: acik.rows[0].n,
     bekleyenKayit: bekleyen.rows[0].n,
     bugunCiro: bugun.rows[0].ciro / 100,
+    balikci: balikci.rows.map((b) => ({
+      ay: b.ay,
+      ciro: (Number(b.kart_ciro) + Number(b.nakit_ciro)) / 100,
+      kart: Number(b.kart_ciro) / 100,
+      nakit: Number(b.nakit_ciro) / 100,
+      harcamalar: Number(b.harcamalar) / 100,
+      gelenPara: Number(b.gelen_para) / 100,
+      net: (Number(b.kart_ciro) + Number(b.nakit_ciro) - Number(b.harcamalar)) / 100,
+    })),
     yilbas: {
       satis: yb.satis,
       malzeme: yb.malzeme,

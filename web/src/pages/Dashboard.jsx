@@ -73,6 +73,26 @@ export default function Dashboard() {
         </div>
       )}
 
+      {dash.balikci && dash.balikci.length > 0 && (
+        <div className="section">
+          <h3>🛶 Balıkçı Operasyonu <span className="muted">· ayrı kanat</span></h3>
+          <div className="list">
+            {dash.balikci.map((b) => (
+              <div key={b.ay} className="row kar">
+                <div>
+                  <strong>{b.ay.replace('-', ' ')}</strong>
+                  <div className="muted">Ciro {fmtTLDiren(b.ciro)} · Harcama {fmtTLDiren(b.harcamalar)}</div>
+                </div>
+                <div className="kar-right">
+                  <div className={'kar-oran ' + (b.net >= 0 ? 'pos' : 'neg')}>{fmtTLDiren(b.net)}</div>
+                  <div className="muted">net</div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       <div className="section">
         <h3>Kârlılık — Net (KDV düşülmüş) <span className="muted">· tüm yıl</span></h3>
         <div className="section-actions">
