@@ -83,11 +83,15 @@ export default function Dashboard() {
             <div><strong>Yıl Başından ({dash.yilbas.satis ? '2026' : 'Bugün'})</strong></div>
             <div className="karlilik-row">
               <div>Satış <strong>{fmtTL(dash.yilbas.satis)}</strong></div>
+              {dash.yilbas.malzeme != null && <div>Malzeme <strong>{fmtTL(dash.yilbas.malzeme)}</strong></div>}
               <div>Gider <strong>{fmtTL(dash.yilbas.gider)}</strong></div>
               <div>KDV <strong>{fmtTL(dash.yilbas.kdv)}</strong></div>
             </div>
             <div className="karlilik-net">
-              <span>Net Kâr <strong>{fmtTL(dash.yilbas.netKar)}</strong></span>
+              <span>
+                Net Kâr <strong>{fmtTL(dash.yilbas.netKar)}</strong>
+                <span className="muted"> · gerçek satış + rapor malzeme</span>
+              </span>
               <span className={'kar-oran ' + (dash.yilbas.oran >= 0 ? 'pos' : 'neg')}>
                 %{dash.yilbas.oran.toFixed(1)}
               </span>
@@ -99,7 +103,7 @@ export default function Dashboard() {
             <div key={k.ay} className="row kar">
               <div>
                 <strong>{k.ay.replace('-', ' ')}</strong>
-                <div className="muted">Satış {fmtTL(k.satis)} · Gider {fmtTL(k.gider)} · KDV {fmtTL(k.kdv)}</div>
+                <div className="muted">Satış {fmtTL(k.satis)} · Malzeme {fmtTL(k.malzeme)} · Gider {fmtTL(k.gider)} · KDV {fmtTL(k.kdv)}</div>
               </div>
               <div className="kar-right">
                 <div className={'kar-oran ' + (k.oran >= 0 ? 'pos' : 'neg')}>

@@ -252,11 +252,12 @@ router.get('/dashboard', async (_req, res) => {
   // Yıl-başı kümülatif hesap
   const yb = yilbas.rows.reduce((acc, r) => {
     acc.satis += Number(r.satis) || 0;
+    acc.malzeme += Number(r.malzeme) || 0;
     acc.gider += (Number(r.malzeme)||0) + (Number(r.personel)||0) + (Number(r.sgk)||0) + (Number(r.kira)||0) + (Number(r.elektrik)||0);
     const kdvOr = Number(r.kdv_orani)||0.10;
     acc.kdv += (Number(r.satis)||0) * kdvOr;
     return acc;
-  }, { satis: 0, gider: 0, kdv: 0 });
+  }, { satis: 0, malzeme: 0, gider: 0, kdv: 0 });
 
   res.json({
     accounts: accounts.rows.map((a) => ({ ...a, son_bakiye: bakiyeMap[a.id] ?? a.opening_balance })),
@@ -265,6 +266,7 @@ router.get('/dashboard', async (_req, res) => {
     bugunCiro: bugun.rows[0].ciro / 100,
     yilbas: {
       satis: yb.satis,
+      malzeme: yb.malzeme,
       gider: yb.gider,
       kdv: yb.kdv,
       netKar: yb.satis - yb.gider - yb.kdv,
