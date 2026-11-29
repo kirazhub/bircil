@@ -93,6 +93,40 @@ router.get('/yillik-karlilik.pdf', async (_req, res) => {
 
   doc.moveDown();
   doc.fontSize(9).fillColor('#64748b').text('Malzeme = tahmin; giderler işletme bildirimi. Net kâr = satış − gider − satış×KDV.', 40);
+
+  // ---- Kişi/Firma bazlı şüpheli çıkış özeti ----
+  const kisi = await query(
+    `SELECT c.name, c.type,
+            COALESCE(SUM(t.amount) FILTER (WHERE t.kind='debit'),0)::bigint AS cikis,
+            COALESCE(SUM(t.amount) FILTER (WHERE t.kind='debit' AND t.suspicious),0)::bigint AS supheli,
+            COUNT(t.id)::int AS islem
+     FROM contacts c JOIN transactions t ON t.contact_id = c.id
+     GROUP BY c.id
+     HAVING COALESCE(SUM(t.amount) FILTER (WHERE t.kind='debit'),0) > 0
+     ORDER BY cikis DESC LIMIT 15`
+  );
+  doc.addPage();
+  doc.font('tr').fontSize(14).fillColor('#0f766e').text('Kişi / Firma Bazlı Çıkış Özeti (Şüpheli Dahil)', { align: 'center' });
+  doc.fontSize(9).fillColor('#475569').text('En çok para giden kişi/firmalar', { align: 'center' });
+  doc.moveDown();
+
+  doc.fontSize(8.5).fillColor('#0f172a');
+  const kcol = [0, 50, 300, 420, 500];
+  ['Ad Soyad / Ünvan', 'Tür', 'Toplam Çıkış (TL)', 'Şüpheli (TL)', 'İşlem'].forEach((l, i) => doc.text(l, kcol[i], doc.y, { width: 90, lineBreak: false }));
+  doc.moveDown(0.4);
+  kisi.rows.forEach((k) => {
+    const y = doc.y;
+    const tur = { person: 'Kişi', firm: 'Firma', supplier: 'Tedarik', employee: 'Çalışan' }[k.type] || k.type;
+    doc.font('tr').fontSize(8.5);
+    doc.text(k.name.length > 28 ? k.name.slice(0, 27) + '…' : k.name, kcol[0], y, { width: 250, lineBreak: false });
+    doc.text(tur, kcol[2], y, { width: 50, lineBreak: false });
+    doc.text(f2(k.cikis), kcol[3], y, { width: 120, lineBreak: false });
+    doc.text(f2(k.supheli), kcol[4], y, { width: 90, lineBreak: false });
+    doc.text(String(k.islem), 585, y, { width: 30, lineBreak: false });
+    doc.moveDown(0.25);
+  });
+  doc.moveDown();
+  doc.fontSize(9).fillColor('#991b1b').text('Şüpheli = açıklamasız / alıcısı belirsiz / kişisel çıkışlar.', 40);
   doc.end();
 });
 

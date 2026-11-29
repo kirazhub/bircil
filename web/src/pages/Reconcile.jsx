@@ -4,6 +4,10 @@ import { isAdmin } from '../auth.js';
 
 const severBtn = { yuksek: 'hk', orta: 'md', dusuk: 'lw' };
 
+function tipLabel(t) {
+  return ({ person: 'Kişi', firm: 'Firma', supplier: 'Tedarik', employee: 'Çalışan' }[t] || t);
+}
+
 export default function Reconcile() {
   const today = new Date().toISOString().slice(0, 10);
   const first = new Date();
@@ -12,8 +16,16 @@ export default function Reconcile() {
   const [to, setTo] = useState(today);
   const [result, setResult] = useState(null);
   const [uyarilar, setUyarilar] = useState([]);
+  const [supheliKisi, setSupheliKisi] = useState([]);
+  const [kisiErr, setKisiErr] = useState('');
   const [err, setErr] = useState('');
   const canClose = isAdmin();
+
+  useEffect(() => {
+    api.get('/reconcile/supheli-kisi?min=100000')
+      .then((d) => setSupheliKisi(d.kontaklar))
+      .catch((e) => setKisiErr(e.message));
+  }, []);
 
   async function run() {
     setErr('');
@@ -68,6 +80,27 @@ export default function Reconcile() {
           </p>
         </div>
       )}
+
+      <div className="section">
+        <h3>Kişi Bazlı Şüpheli Çıkış (&gt; 100 bin TL)</h3>
+        {kisiErr && <div className="err">{kisiErr}</div>}
+        {supheliKisi.length === 0 && <div className="muted">Şüpheli kişi verisi yok.</div>}
+        <div className="list">
+          {supheliKisi.map((k) => (
+            <div key={k.name + k.type} className={'row ' + (k.supheli_cikis > 0 ? 'suspicious' : '')}>
+              <div>
+                <strong>{k.name}</strong>
+                <span className="tag">{tipLabel(k.type)}</span>
+                <div className="muted">{k.islem} işlem</div>
+              </div>
+              <div className="tx-right">
+                <div className="tx-amt debit">−{fmtTL(k.cikis)}</div>
+                {k.supheli_cikis > 0 && <div className="muted" style={{ color: 'var(--red)' }}>⚠ {fmtTL(k.supheli_cikis)}</div>}
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
 
       <div className="section">
         <h3>Açık Uyarılar</h3>

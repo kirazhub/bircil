@@ -144,6 +144,34 @@ router.get('/narpos', async (_req, res) => {
   res.json({ aylar: r.rows });
 });
 
+// GET /api/reconcile/supheli-kisi — kişi bazlı şüpheli çıkış özeti (kaçak takibi)
+router.get('/reconcile/supheli-kisi', async (req, res) => {
+  const { min = 0, from, to, limit = 20 } = req.query;
+  const conds = [];
+  const params = [];
+  if (from) { params.push(from); conds.push(`t.entry_date >= $${params.length}`); }
+  if (to) { params.push(to); conds.push(`t.entry_date <= $${params.length}`); }
+  const where = conds.length ? ' AND ' + conds.join(' AND ') : '';
+  params.push(Number(min) * 100, Number(limit));
+  const r = await query(
+    `SELECT c.name, c.type,
+            COUNT(t.id)::int AS islem,
+            COALESCE(SUM(t.amount) FILTER (WHERE t.kind='debit'),0)::bigint AS cikis,
+            COALESCE(SUM(t.amount) FILTER (WHERE t.kind='debit' AND t.suspicious),0)::bigint AS supheli_cikis
+     FROM contacts c JOIN transactions t ON t.contact_id = c.id
+     WHERE 1=1 ${where}
+     GROUP BY c.id
+     HAVING COALESCE(SUM(t.amount) FILTER (WHERE t.kind='debit'),0) >= $${params.length - 1}
+     ORDER BY cikis DESC
+     LIMIT $${params.length}`,
+    params
+  );
+  res.json({ kontaklar: r.rows.map((k) => ({
+    ...k,
+    cikis: Number(k.cikis), supheli_cikis: Number(k.supheli_cikis),
+  })) });
+});
+
 // GET /api/reconcile/uyarilar?status=acik
 router.get('/uyarilar', async (req, res) => {
   const { status, severity, limit = 200, offset = 0 } = req.query;
