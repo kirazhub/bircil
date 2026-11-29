@@ -7,6 +7,22 @@ function hesapBakiyesi(a) {
   return (Number(b) / 100).toLocaleString('tr-TR', { maximumFractionDigits: 2 });
 }
 
+async function raporIndir() {
+  // Aynı sekmede yıllık kârlılık PDF'ini göster (token header → fetch blob)
+  try {
+    const token = localStorage.getItem('bircil_token');
+    const resp = await fetch('/api/rapor/yillik-karlilik.pdf', {
+      headers: { Authorization: 'Bearer ' + token },
+    });
+    if (!resp.ok) throw new Error('Rapor üretilemedi');
+    const blob = await resp.blob();
+    const url = URL.createObjectURL(blob);
+    window.open(url, '_self');
+  } catch (e) {
+    alert('Rapor hatası: ' + e.message);
+  }
+}
+
 export default function Dashboard() {
   const [dash, setDash] = useState(null);
   const [err, setErr] = useState('');
@@ -58,7 +74,10 @@ export default function Dashboard() {
       )}
 
       <div className="section">
-        <h3>Kârlılık — Net (KDV düşülmüş)</h3>
+        <h3>Kârlılık — Net (KDV düşülmüş) <span className="muted">· tüm yıl</span></h3>
+        <div className="section-actions">
+          <button className="btn primary small" onClick={raporIndir}>📄 Yıllık Rapor (PDF)</button>
+        </div>
         {dash.yilbas && (
           <div className="yilbas-kart">
             <div><strong>Yıl Başından ({dash.yilbas.satis ? '2026' : 'Bugün'})</strong></div>

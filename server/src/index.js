@@ -9,6 +9,7 @@ import accountRoutes from './routes/accountRoutes.js';
 import transactionRoutes from './routes/transactionRoutes.js';
 import adisyonRoutes from './routes/adisyonRoutes.js';
 import reconcileRoutes from './routes/reconcileRoutes.js';
+import raporRoutes from './routes/raporRoutes.js';
 
 const app = express();
 
@@ -33,6 +34,7 @@ app.use('/api/accounts', accountRoutes);
 app.use('/api/transactions', transactionRoutes);
 app.use('/api/adisyonlar', adisyonRoutes);
 app.use('/api', reconcileRoutes); // /api/reconcile/* ve /api/dashboard
+app.use('/api/rapor', raporRoutes);
 
 // 404
 app.use((_req, res) => res.status(404).json({ error: 'Bulunamadı' }));
