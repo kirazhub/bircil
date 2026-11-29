@@ -210,7 +210,7 @@ router.get('/dashboard', async (_req, res) => {
      FROM narpos_aylik n
      LEFT JOIN malzeme_tahmini m ON m.ay = n.ay
      CROSS JOIN LATERAL (SELECT * FROM sabit_giderler ORDER BY updated_at DESC LIMIT 1) s
-     ORDER BY n.ay DESC LIMIT 6`
+     ORDER BY n.ay DESC LIMIT 13`
   );
   // Her hesabın son bakiyesi (en son balance_after)
   const sonBakiye = await query(
