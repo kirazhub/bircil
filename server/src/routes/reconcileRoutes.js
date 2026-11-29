@@ -185,6 +185,20 @@ router.get('/dashboard', async (_req, res) => {
     `SELECT COALESCE(SUM(amount - COALESCE(discount,0) - COALESCE(iptal,0)),0)::bigint AS ciro FROM adisyonlar WHERE tarih = CURRENT_DATE`
   );
   // Net kârlılık (KDV düşülmüş): satış − (malzeme tahmini + sabit giderler) − satış×KDV
+  // Yıl başından (Ocak) bugüne kümülatif kârlılık
+  const yilbas = query(
+    `SELECT n.ay, n.toplam/100 AS satis, COALESCE(m.malzeme/100,0) AS malzeme,
+            COALESCE(s.personel/100,0) AS personel, COALESCE(s.sgk/100,0) AS sgk,
+            COALESCE(s.kira/100,0) AS kira, COALESCE(s.elektrik_su_gaz/100,0) AS elektrik,
+            COALESCE(s.kdv_orani,0.10) AS kdv_orani
+     FROM narpos_aylik n
+     LEFT JOIN malzeme_tahmini m ON m.ay = n.ay
+     CROSS JOIN LATERAL (SELECT * FROM sabit_giderler ORDER BY updated_at DESC LIMIT 1) s
+     WHERE n.ay BETWEEN $1 AND $2
+     ORDER BY n.ay`,
+    [new Date().getFullYear() + '-01', new Date().toISOString().slice(0, 7)]
+  );
+
   const karlilik = await query(
     `SELECT n.ay, n.toplam/100 AS satis,
             COALESCE(m.malzeme/100, 0) AS malzeme,
@@ -207,11 +221,27 @@ router.get('/dashboard', async (_req, res) => {
   const bakiyeMap = {};
   sonBakiye.rows.forEach((r) => { bakiyeMap[r.account_id] = r.balance_after; });
 
+  // Yıl-başı kümülatif hesap
+  const yb = yilbas.rows.reduce((acc, r) => {
+    acc.satis += Number(r.satis) || 0;
+    acc.gider += (Number(r.malzeme)||0) + (Number(r.personel)||0) + (Number(r.sgk)||0) + (Number(r.kira)||0) + (Number(r.elektrik)||0);
+    const kdvOr = Number(r.kdv_orani)||0.10;
+    acc.kdv += (Number(r.satis)||0) * kdvOr;
+    return acc;
+  }, { satis: 0, gider: 0, kdv: 0 });
+
   res.json({
     accounts: accounts.rows.map((a) => ({ ...a, son_bakiye: bakiyeMap[a.id] ?? a.opening_balance })),
     acikUyari: acik.rows[0].n,
     bekleyenKayit: bekleyen.rows[0].n,
     bugunCiro: bugun.rows[0].ciro / 100,
+    yilbas: {
+      satis: yb.satis,
+      gider: yb.gider,
+      kdv: yb.kdv,
+      netKar: yb.satis - yb.gider - yb.kdv,
+      oran: yb.satis ? ((yb.satis - yb.gider - yb.kdv) / yb.satis * 100) : 0,
+    },
     karlilik: karlilik.rows.map((r) => {
       const satis = Number(r.satis);
       const gider = Number(r.malzeme || 0) + Number(r.personel || 0) + Number(r.sgk || 0) + Number(r.kira || 0) + Number(r.elektrik || 0);

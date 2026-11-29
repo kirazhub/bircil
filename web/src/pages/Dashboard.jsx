@@ -59,6 +59,22 @@ export default function Dashboard() {
 
       <div className="section">
         <h3>Kârlılık — Net (KDV düşülmüş)</h3>
+        {dash.yilbas && (
+          <div className="yilbas-kart">
+            <div><strong>Yıl Başından ({dash.yilbas.satis ? '2026' : 'Bugün'})</strong></div>
+            <div className="karlilik-row">
+              <div>Satış <strong>{fmtTL(dash.yilbas.satis)}</strong></div>
+              <div>Gider <strong>{fmtTL(dash.yilbas.gider)}</strong></div>
+              <div>KDV <strong>{fmtTL(dash.yilbas.kdv)}</strong></div>
+            </div>
+            <div className="karlilik-net">
+              <span>Net Kâr <strong>{fmtTL(dash.yilbas.netKar)}</strong></span>
+              <span className={'kar-oran ' + (dash.yilbas.oran >= 0 ? 'pos' : 'neg')}>
+                %{dash.yilbas.oran.toFixed(1)}
+              </span>
+            </div>
+          </div>
+        )}
         <div className="list">
           {dash.karlilik.map((k) => (
             <div key={k.ay} className="row kar">
