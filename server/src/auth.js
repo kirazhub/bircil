@@ -1,8 +1,8 @@
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { randomBytes, createHash } from 'node:crypto';
-import { config } from '../config.js';
-import { query } from '../db.js';
+import { config } from './config.js';
+import { query } from './db.js';
 
 const ROUNDS = 12;
 
