@@ -46,43 +46,35 @@ function toKurus(v) {
   return Math.round(n * 100);
 }
 
-// Genel tablo ayrıştırıcısı: sütun başlığına göre eşleştirir.
-// Basitlik için: başlık satırını bul, tarih/açıklama/borç/alacak/bakiye sütunlarını eşle.
+// Genel tablo ayrıştırıcısı.
+// sheet_to_json CSV/Excel'de BAŞLIK satırını otomatik anahtara çevirir (her row bir nesne,
+// anahtarlar = sütun adları). Bu yüzden sütunları row nesnesinin anahtarlarından eşleştiririz.
 function parseTableRows(rows) {
   if (!Array.isArray(rows) || !rows.length) return { rows: [], header: null };
-  // Başlık satırını bul
-  let headerIdx = -1;
-  let header = null;
-  for (let i = 0; i < Math.min(rows.length, 30); i++) {
-    const row = rows[i];
-    const keys = Object.values(row).map((v) => String(v || '').trim().toLowerCase());
-    const joined = keys.join(' ');
-    if (/(tarih|date).*(aciklama|açıklama|description|izin|islem|işlem)/.test(joined) ||
-        /(tarih|date).*(borc|borç|alacak|giren|çıkan|bakiye|balance)/.test(joined)) {
-      headerIdx = i;
-      header = keys;
-      break;
-    }
-  }
-  if (headerIdx < 0) return { rows: [], header: null };
 
-  const find = (names) => header.findIndex((h, i2) => names.some((n) => h.includes(n)));
-  const iDate = find(['tarih', 'date']);
-  const iDesc = Math.max(find(['açıklama', 'aciklama', 'description', 'izin', 'islem', 'işlem']), find(['old', 'aciklama']));
-  const iBorc = find(['borç', 'borc', 'çıkış', 'cikis', 'debit', 'gid']);   // genelde çıkış / borç
-  const iAlacak = find(['alacak', 'giren', 'credit', 'geliş']);
-  const iBakiye = find(['bakiye', 'balance']);
+  // İlk data satırının anahtarlarını örnek al (orijinal büyük/küçük)
+  const sample = rows[0];
+  const origKeys = Object.keys(sample);
+  const keys = origKeys.map((k) => String(k).trim().toLowerCase());
+  const keyIdx = (k) => keys.findIndex((key) => key.includes(k));
+
+  const iDate = Math.max(keyIdx('tarih'), keyIdx('date'));
+  const iDesc = Math.max(keyIdx('açıklama'), keyIdx('aciklama'), keyIdx('description'), keyIdx('islem'), keyIdx('işlem'));
+  const iBorc = Math.max(keyIdx('borç'), keyIdx('borc'), keyIdx('çıkış'), keyIdx('cikis'), keyIdx('debit'));
+  const iAlacak = Math.max(keyIdx('alacak'), keyIdx('giren'), keyIdx('credit'), keyIdx('geliş'));
+  const iBakiye = Math.max(keyIdx('bakiye'), keyIdx('balance'));
+
+  if (iDate < 0 || (iBorc < 0 && iAlacak < 0)) return { rows: [], header: keys };
 
   const out = [];
-  for (let i = headerIdx + 1; i < rows.length; i++) {
-    const row = rows[i];
-    const vals = Object.values(row).map((v) => (v === null || v === undefined ? null : v));
-    const date = iDate >= 0 ? parseDate(vals[iDate]) : null;
+  for (const row of rows) {
+    // orijinal anahtardan oku (lowercased indeks aynı sırada — origKeys[idx])
+    const date = iDate >= 0 ? parseDate(row[origKeys[iDate]]) : null;
     if (!date) continue;
-    const desc = iDesc >= 0 ? String(vals[iDesc] ?? '').trim() : '';
-    const borc = iBorc >= 0 ? toKurus(vals[iBorc]) : null;
-    const alacak = iAlacak >= 0 ? toKurus(vals[iAlacak]) : null;
-    const bal = iBakiye >= 0 ? toKurus(vals[iBakiye]) : null;
+    const desc = iDesc >= 0 ? String(row[origKeys[iDesc]] ?? '').trim() : '';
+    const borc = iBorc >= 0 ? toKurus(row[origKeys[iBorc]]) : null;
+    const alacak = iAlacak >= 0 ? toKurus(row[origKeys[iAlacak]]) : null;
+    const bal = iBakiye >= 0 ? toKurus(row[origKeys[iBakiye]]) : null;
     let amount;
     let kind;
     if (borc != null && borc > 0) { amount = borc; kind = 'debit'; }
@@ -92,7 +84,7 @@ function parseTableRows(rows) {
     else continue;
     out.push({ entry_date: date, description: desc, amount, kind, balance_after: bal, raw: row });
   }
-  return { rows: out, header };
+  return { rows: out, header: keys };
 }
 
 // Dosya yüklemesinden: buffer + ad/mim → normalleştirilmiş hareketler
