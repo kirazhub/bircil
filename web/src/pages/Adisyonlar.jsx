@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { api, fmtTL } from '../api.js';
 import { isStaff, getUser } from '../auth.js';
 
@@ -9,6 +9,12 @@ export default function Adisyonlar() {
   const me = getUser();
   const canEdit = isStaff(me);
   const [form, setForm] = useState({ masa: '', tarih: '', odeme: 'kart', amount: '', garson: '' });
+
+  // NarPOS PDF yükleme
+  const [narposPeriyot, setNarposPeriyot] = useState('gunluk');
+  const [narposMsg, setNarposMsg] = useState('');
+  const [narposBusy, setNarposBusy] = useState(false);
+  const narposFile = useRef();
 
   async function load() {
     try {
@@ -31,12 +37,43 @@ export default function Adisyonlar() {
 
   const odemeLabel = { kart: 'Kart', nakit: 'Nakit', acik_hesap: 'Açık hesap', ikram: 'İkram', cari: 'Cari' };
 
+  async function narposYukle(e) {
+    e.preventDefault();
+    const file = narposFile.current?.files?.[0];
+    if (!file) { setNarposMsg('PDF dosyası seçin'); return; }
+    setNarposBusy(true); setNarposMsg('');
+    const fd = new FormData();
+    fd.append('periyot', narposPeriyot);
+    fd.append('file', file);
+    try {
+      const r = await api.upload('/adisyonlar/narpos-yukle', fd);
+      setNarposMsg(`✔ ${file.name}: ${r.gunSayisi} gün → ${r.toplam.toLocaleString('tr-TR', { maximumFractionDigits: 2 })} TL (${r.periyot})`);
+      load();
+    } catch (ex) { setNarposMsg('✖ ' + ex.message); }
+    finally { setNarposBusy(false); if (narposFile.current) narposFile.current.value = ''; }
+  }
+
   return (
     <div className="page">
       <h2>Adisyonlar</h2>
       <p className="muted">{list.length} kayıt · narpos günlük satışlar dahil</p>
       {err && <div className="err">{err}</div>}
       {canEdit && !showForm && <button className="btn" onClick={() => setShowForm(true)}>+ Adisyon</button>}
+
+      {canEdit && (
+        <div className="section yukle-box">
+          <h3>📥 NarPOS Ürün Satış PDF Yükle</h3>
+          <form className="form" onSubmit={narposYukle}>
+            <select value={narposPeriyot} onChange={(e) => setNarposPeriyot(e.target.value)}>
+              <option value="gunluk">Günlük (her gün için kayıt)</option>
+              <option value="aylik">Aylık (tek özet kaydı)</option>
+            </select>
+            <input type="file" ref={narposFile} accept=".pdf" required />
+            <button className="btn primary" type="submit" disabled={narposBusy}>{narposBusy ? 'İşleniyor...' : 'Yükle ve İşle'}</button>
+          </form>
+          {narposMsg && <div className="narpos-msg">{narposMsg}</div>}
+        </div>
+      )}
       {showForm && (
         <form className="form" onSubmit={add}>
           <div className="grid2">

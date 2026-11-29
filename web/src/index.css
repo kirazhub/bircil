@@ -71,6 +71,10 @@ body {
 .quick2 { margin-bottom: 10px; }
 .section-actions { margin: 8px 0; }
 
+/* NarPOS PDF yükleme */
+.yukle-box { border: 1px dashed var(--line); background: #f8fafc; padding: 12px; border-radius: 12px; }
+.narpos-msg { margin-top: 8px; font-size: 13px; font-weight: 600; color: var(--brand-dark); background: #ecfdf5; padding: 8px; border-radius: 8px; }
+
 /* Yıl-başı kümülatif kârlılık */
 .yilbas-kart { background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 12px; padding: 12px; margin-bottom: 10px; }
 .karlilik-row { display: flex; gap: 12px; flex-wrap: wrap; margin: 8px 0; }

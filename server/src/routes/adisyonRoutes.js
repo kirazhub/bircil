@@ -1,9 +1,22 @@
 import { Router } from 'express';
+import multer from 'multer';
+import { readFileSync, mkdirSync, unlinkSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { query, withTx } from '../db.js';
 import { authUser, requireRole, audit } from '../auth.js';
+import { config } from '../config.js';
+import { parseNarposUrun } from '../parsers/narposParser.js';
 
+const __dirname = dirname(fileURLToPath(import.meta.url));
 const router = Router();
 router.use(authUser);
+
+const storage = multer.diskStorage({
+  destination: (_r, _f, cb) => { const d = join(config.uploadDir, 'narpos'); mkdirSync(d, { recursive: true }); cb(null, d); },
+  filename: (_r, f, cb) => cb(null, `${Date.now()}-${f.originalname.replace(/[^\w.\-çğıöşüÇĞİÖŞÜ ]/g, '_')}`),
+});
+const upload = multer({ storage, limits: { fileSize: 30 * 1024 * 1024 } });
 
 // GET /api/adisyonlar?from=&to=&odeme=&q=
 router.get('/', async (req, res) => {
@@ -99,6 +112,70 @@ router.post('/import', requireRole('admin', 'staff'), async (req, res) => {
   });
   audit({ actorId: req.user.id, action: 'create', entity: 'adisyon', entityId: 'import', after: { count: imported } });
   res.status(201).json({ imported });
+});
+
+// POST /api/adisyonlar/narpos-yukle — NarPOS ürün satış PDF yükle:
+//   periyot='gunluk' (varsayılan) → her gün için adisyon kaydı
+//   periyot='aylik'   → tek aylık özet kaydı
+// PDF ve ayrıştırma özeti belgeler tablosuna saklanır.
+router.post('/narpos-yukle', upload.single('file'), requireRole('admin', 'staff'), async (req, res) => {
+  const periyot = req.body?.periyot === 'aylik' ? 'aylik' : 'gunluk';
+  if (!req.file) return res.status(400).json({ error: 'PDF dosyası gerekli' });
+  try {
+    const buf = readFileSync(req.file.path);
+    const sonuc = await parseNarposUrun(buf);
+    if (!sonuc.gunluk.length) {
+      unlinkSync(req.file.path);
+      return res.status(400).json({ error: 'PDF ayrıştırılamadı (ürün satış formatı değil?)' });
+    }
+    const dosyaAy = sonuc.dosyaAy;
+    const tarihler = sonuc.gunluk;
+
+    await withTx(async (c) => {
+      if (periyot === 'aylik') {
+        const kayitler = tarihler.slice(0, 1); // tek kayıt için tarihi baz al
+        await c.query(
+          `INSERT INTO adisyonlar(adisyon_no, masa, tarih, odeme, amount, note, source)
+           VALUES ($1,$2,$3,$4,$5,$6,'narpos_pdf')`,
+          [dosyaAy || tarihler[0].tarih, 'NarPOS AYLIK', dosyaAy ? dosyaAy + '-01' : tarihler[0].tarih, null,
+           Math.round(sonuc.toplam * 100), `NarPOS ürün satış (${dosyaAy || '?'} — ${sonuc.gunluk.length} gün)`]
+        );
+      } else {
+        for (const g of tarihler) {
+          await c.query(
+            `INSERT INTO adisyonlar(adisyon_no, masa, tarih, odeme, amount, note, source)
+             VALUES ($1,$2,$3,$4,$5,$6,'narpos_pdf')`,
+            [`${g.tarih}-gun`, 'GÜNLÜK TOPLAM', g.tarih, null, g.kurus,
+             `NarPOS ürün satış (${dosyaAy || '?'})`]
+          );
+        }
+      }
+      // PDF + ayrıştırma özetini belgeler'e sakla (entity_id null — toplu import)
+      await c.query(
+        `INSERT INTO belgeler(entity, entity_id, filename, stored, mime, size, uploaded_by)
+         VALUES ('adisyon', NULL, $1,$2,$3,$4,$5)`,
+        [req.file.originalname, req.file.path, 'application/pdf', req.file.size, req.user.id]
+      );
+      await c.query(
+        `INSERT INTO belgeler(entity, entity_id, filename, stored, mime, size, uploaded_by)
+         VALUES ('adisyon_ozet', NULL, $1,$2,'application/json',$3,$4)`,
+        [dosyaAy + '-gunluk.json', join(dirname(req.file.path), dosyaAy + '-gunluk.json'),
+         Buffer.byteLength(JSON.stringify(tarihler)), req.user.id]
+      );
+      writeFileSync(join(dirname(req.file.path), dosyaAy + '-gunluk.json'), JSON.stringify(tarihler));
+    });
+
+    audit({ actorId: req.user.id, action: 'create', entity: 'adisyon', entityId: 'narpos_pdf', after: { periyot, toplam: sonuc.toplam, gun: sonuc.gunluk.length } });
+    res.status(201).json({
+      ok: true, periyot, dosyaAy,
+      toplam: sonuc.toplam, gunSayisi: sonuc.gunluk.length, urunSayisi: sonuc.urunSayisi,
+      gunluk: tarihler.slice(0, 5),
+    });
+  } catch (e) {
+    try { unlinkSync(req.file.path); } catch {}
+    console.error('NarPOS yükleme hatası:', e);
+    res.status(500).json({ error: 'Yükleme/ayrıştırma hatası: ' + e.message });
+  }
 });
 
 export default router;

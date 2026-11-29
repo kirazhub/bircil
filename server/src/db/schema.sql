@@ -154,7 +154,7 @@ CREATE TRIGGER trg_tx_updated BEFORE UPDATE ON transactions
 CREATE TABLE IF NOT EXISTS belgeler (
   id         UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   entity     TEXT NOT NULL,               -- 'transaction' | 'adisyon' | 'gider'
-  entity_id  UUID NOT NULL,
+  entity_id  UUID,                        -- null olabilir (toplu import için)
   filename   TEXT NOT NULL,               -- orijinal ad
   stored     TEXT NOT NULL,               -- sunucu yolu / depolama anahtarı
   mime       TEXT,
@@ -273,6 +273,9 @@ CREATE TABLE IF NOT EXISTS sabit_giderler (
 );
 -- Mevcut tablolarda eksik kolonları güvenle ekle (CREATE IF NOT EXISTS kolon eklemez)
 ALTER TABLE sabit_giderler ADD COLUMN IF NOT EXISTS kdv_orani NUMERIC(6,4) NOT NULL DEFAULT 0.10;
+
+-- belgeler.entity_id nullable (toplu import)
+ALTER TABLE belgeler ALTER COLUMN entity_id DROP NOT NULL;
 
 -- Varsayılan gider kaydı (kolonlar artık garanti)
 INSERT INTO sabit_giderler(personel, sgk, kira, elektrik_su_gaz, kdv_orani, note)
