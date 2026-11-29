@@ -6,7 +6,8 @@ async function request(path, options = {}) {
   const headers = { ...(options.headers || {}) };
   const token = getToken();
   if (token) headers.Authorization = `Bearer ${token}`;
-  if (options.body && typeof options.body !== 'string') {
+  const isForm = options.body instanceof FormData;
+  if (options.body && !isForm && typeof options.body !== 'string') {
     headers['Content-Type'] = 'application/json';
     options.body = JSON.stringify(options.body);
   }
