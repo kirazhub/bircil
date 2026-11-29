@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { api, fmtTL } from '../api.js';
+import { api, fmtTL, fmtTLDiren } from '../api.js';
 
 function hesapBakiyesi(a) {
   const b = a.son_bakiye ?? a.opening_balance;
@@ -83,15 +83,15 @@ export default function Dashboard() {
           <div className="yilbas-kart">
             <div><strong>Yıl Başından ({dash.yilbas.satis ? '2026' : 'Bugün'})</strong></div>
             <div className="karlilik-row">
-              <div>Satış <strong>{fmtTL(dash.yilbas.satis)}</strong></div>
-              {dash.yilbas.malzeme != null && <div>Malzeme <strong>{fmtTL(dash.yilbas.malzeme)}</strong></div>}
+              <div>Satış <strong>{fmtTLDiren(dash.yilbas.satis)}</strong></div>
+              {dash.yilbas.malzeme != null && <div>Malzeme <strong>{fmtTLDiren(dash.yilbas.malzeme)}</strong></div>}
               <div className="malzeme-oran">Malzeme Oranı <strong>%{dash.yilbas.malzemeOran.toFixed(1)}</strong></div>
-              <div>Gider <strong>{fmtTL(dash.yilbas.gider)}</strong></div>
-              <div>KDV <strong>{fmtTL(dash.yilbas.kdv)}</strong></div>
+              <div>Gider <strong>{fmtTLDiren(dash.yilbas.gider)}</strong></div>
+              <div>KDV <strong>{fmtTLDiren(dash.yilbas.kdv)}</strong></div>
             </div>
             <div className="karlilik-net">
               <span>
-                Net Kâr <strong>{fmtTL(dash.yilbas.netKar)}</strong>
+                Net Kâr <strong>{fmtTLDiren(dash.yilbas.netKar)}</strong>
                 <span className="muted"> · gerçek satış + rapor malzeme</span>
               </span>
               <span className={'kar-oran ' + (dash.yilbas.oran >= 0 ? 'pos' : 'neg')}>
@@ -105,13 +105,13 @@ export default function Dashboard() {
             <div key={k.ay} className="row kar">
               <div>
                 <strong>{k.ay.replace('-', ' ')}</strong>
-                <div className="muted">Satış {fmtTL(k.satis)} · Malzeme {fmtTL(k.malzeme)} · Gider {fmtTL(k.gider)} · KDV {fmtTL(k.kdv)}</div>
+                <div className="muted">Satış {fmtTLDiren(k.satis)} · Malzeme {fmtTLDiren(k.malzeme)} · Gider {fmtTLDiren(k.gider)} · KDV {fmtTLDiren(k.kdv)}</div>
               </div>
               <div className="kar-right">
                 <div className={'kar-oran ' + (k.oran >= 0 ? 'pos' : 'neg')}>
                   %{(k.oran > 0 ? '+' : '')}{k.oran.toFixed(1)}
                 </div>
-                <div className="muted">{fmtTL(k.brutKar)} net</div>
+                <div className="muted">{fmtTLDiren(k.brutKar)} net</div>
               </div>
             </div>
           ))}

@@ -42,3 +42,12 @@ export function fmtTL(kurus) {
     maximumFractionDigits: 2,
   }) + ' TL';
 }
+
+// TL cinsinden gelen bir değeri gösterir (kuruş değil, /100 yapma).
+// Kârlılık alanları backend'de TL olarak gelir.
+export function fmtTLDiren(tl) {
+  return Number(tl || 0).toLocaleString('tr-TR', {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
+  }) + ' TL';
+}
