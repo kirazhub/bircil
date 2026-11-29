@@ -84,6 +84,30 @@ router.get('/contacts', async (_req, res) => {
   res.json({ contacts: r.rows });
 });
 
+// GET /api/contacts/rapor — kişi/firma bazlı mutabakat özeti (kaçak takibi)
+router.get('/contacts/rapor', async (_req, res) => {
+  const r = await query(
+    `SELECT c.id, c.name, c.type, c.iban, c.is_active,
+            COUNT(t.id)::int AS islem,
+            COALESCE(SUM(t.amount) FILTER (WHERE t.kind='debit'),0)::bigint AS toplam_cikis,
+            COALESCE(SUM(t.amount) FILTER (WHERE t.kind='credit'),0)::bigint AS toplam_giris,
+            COALESCE(SUM(t.amount) FILTER (WHERE t.kind='debit' AND t.suspicious),0)::bigint AS supheli_cikis,
+            MIN(t.entry_date) AS ilk,
+            MAX(t.entry_date) AS son
+     FROM contacts c
+     LEFT JOIN transactions t ON t.contact_id = c.id
+     GROUP BY c.id
+     ORDER BY toplam_cikis DESC NULLS LAST`
+  );
+  res.json({ kontaklar: r.rows.map((k) => ({
+    ...k,
+    toplam_cikis: Number(k.toplam_cikis || 0),
+    toplam_giris: Number(k.toplam_giris || 0),
+    supheli_cikis: Number(k.supheli_cikis || 0),
+    net: Number(k.toplam_cikis || 0) - Number(k.toplam_giris || 0),
+  })) });
+});
+
 // POST /api/contacts
 router.post('/contacts', requireRole('admin', 'staff'), async (req, res) => {
   const { type, name, iban, note } = req.body || {};

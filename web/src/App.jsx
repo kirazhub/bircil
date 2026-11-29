@@ -8,6 +8,7 @@ import Transactions from './pages/Transactions.jsx';
 import ImportBank from './pages/ImportBank.jsx';
 import Adisyonlar from './pages/Adisyonlar.jsx';
 import Reconcile from './pages/Reconcile.jsx';
+import Kontaklikler from './pages/Kontaklar.jsx';
 import Users from './pages/Users.jsx';
 import { getUser } from './auth.js';
 
@@ -47,6 +48,7 @@ export default function App() {
             <Route index element={<Dashboard />} />
             <Route path="hesaplar" element={<Accounts />} />
             <Route path="hareketler" element={<Transactions />} />
+            <Route path="kontaklar" element={<Kontaklikler />} />
             <Route path="yukle" element={<ImportBank />} />
             <Route path="adisyonlar" element={<Adisyonlar />} />
             <Route path="mutabakat" element={<Reconcile />} />
