@@ -10,6 +10,7 @@ const tabs = [
   { to: '/adisyonlar', label: 'Adisyon', icon: '🖩' },
   { to: '/mutabakat', label: 'Mutabakat', icon: '⚖️' },
   { to: '/kontaklar', label: 'Kontak', icon: '👤' },
+  { to: '/belgeler', label: 'Belgeler', icon: '📁' },
 ];
 
 export default function Layout() {

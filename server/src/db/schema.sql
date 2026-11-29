@@ -153,15 +153,20 @@ CREATE TRIGGER trg_tx_updated BEFORE UPDATE ON transactions
 -----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS belgeler (
   id         UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  entity     TEXT NOT NULL,               -- 'transaction' | 'adisyon' | 'gider'
+  entity     TEXT NOT NULL,               -- 'transaction' | 'adisyon' | 'gider' | 'bankad' | 'diger' ...
   entity_id  UUID,                        -- null olabilir (toplu import için)
   filename   TEXT NOT NULL,               -- orijinal ad
   stored     TEXT NOT NULL,               -- sunucu yolu / depolama anahtarı
   mime       TEXT,
   size       BIGINT,
+  note       TEXT,
+  ay_str     TEXT,
   uploaded_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   uploaded_by UUID REFERENCES users(id)
 );
+-- mevcut tablolara eksik kolon ekle
+ALTER TABLE belgeler ADD COLUMN IF NOT EXISTS note TEXT;
+ALTER TABLE belgeler ADD COLUMN IF NOT EXISTS ay_str TEXT;
 CREATE INDEX IF NOT EXISTS idx_belge_entity ON belgeler(entity, entity_id);
 
 -----------------------------------------------------------------------------

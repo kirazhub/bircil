@@ -74,6 +74,7 @@ body {
 /* NarPOS PDF yükleme */
 .yukle-box { border: 1px dashed var(--line); background: #f8fafc; padding: 12px; border-radius: 12px; }
 .narpos-msg { margin-top: 8px; font-size: 13px; font-weight: 600; color: var(--brand-dark); background: #ecfdf5; padding: 8px; border-radius: 8px; }
+.note { margin-top: 2px; font-size: 11px; }
 
 /* Yıl-başı kümülatif kârlılık */
 .yilbas-kart { background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 12px; padding: 12px; margin-bottom: 10px; }
@@ -188,13 +189,15 @@ input:focus, select:focus { outline: 2px solid var(--brand); outline-offset: 0; 
 .bottombar {
   position: fixed; bottom: 0; left: 0; right: 0; z-index: 10;
   background: #fff; border-top: 1px solid var(--line);
-  display: flex; justify-content: space-around;
+  display: flex; justify-content: space-between; overflow-x: auto;
   padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
+  scrollbar-width: none; -webkit-overflow-scrolling: touch;
 }
+.bottombar::-webkit-scrollbar { display: none; }
 .tab {
   display: flex; flex-direction: column; align-items: center; gap: 2px;
-  padding: 6px 8px; color: var(--muted); text-decoration: none; font-size: 11px;
-  min-width: 56px;
+  padding: 6px 10px; color: var(--muted); text-decoration: none; font-size: 10px;
+  min-width: 52px; flex-shrink: 0;
 }
-.tab-icon { font-size: 20px; }
+.tab-icon { font-size: 18px; }
 .tab.active { color: var(--brand); }

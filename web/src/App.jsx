@@ -10,6 +10,7 @@ import Adisyonlar from './pages/Adisyonlar.jsx';
 import Reconcile from './pages/Reconcile.jsx';
 import Kontaklikler from './pages/Kontaklar.jsx';
 import Users from './pages/Users.jsx';
+import Belgeler from './pages/Belgeler.jsx';
 import { getUser } from './auth.js';
 
 export const AuthContext = createContext(null);
@@ -53,6 +54,7 @@ export default function App() {
             <Route path="adisyonlar" element={<Adisyonlar />} />
             <Route path="mutabakat" element={<Reconcile />} />
             <Route path="kullanicilar" element={<Users />} />
+            <Route path="belgeler" element={<Belgeler />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
