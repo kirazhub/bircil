@@ -1,63 +1,77 @@
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
-const p2 = require('pdf-parse');
-const PDFParse = p2.PDFParse || p2.default || p2;
 
-// NarPOS "Ürün Satış Raporu" PDF ayrıştırıcısı (pdf-parse 2.x).
-//
-// PDF satır yapısı (getText sonrası, satırlar \n ile ayrık):
-//   Ürün Adı: X Satış Adeti:Q, Toplam Tutar:T  (başlık)
-//   Boş Boş GRUP POR 370 1,000 0 1,000 370,00 Rest BAYRAM 15.02. 20: SA
-//                                           ↑net tutar  ↑dep ↑kullanıcı ↑tarih ↑saat ↑masa
-// Her satırda Adisyon Tarihi GG.AA. formatında (yıl yok). Yıl başlıktaki dosya ayından gelir.
-// Çıktı: günlük satış toplamları (kuruş).
+// pdf-parse 2.x'in Node'da DOMMatrix'e ihtiyacı var; polyfill ver.
+if (typeof globalThis.DOMMatrix === 'undefined') {
+  globalThis.DOMMatrix = class {
+    constructor() {}
+    static fromFloat64Array() { return new globalThis.DOMMatrix(); }
+    static fromMatrix() { return new globalThis.DOMMatrix(); }
+  };
+}
+function getPdf() {
+  const p = require('pdf-parse');
+  return (p.PDFParse || p.default || p);
+}
 
-function numTl(s) {
-  // "1.234,56" → 1234.56 | "11645,00" → 11645
+// NarPOS "Ürün Satış Raporu" PDF ayrıştırıcısı.
+// PDF yapısı: her ürün için "Ürün Adı: X Satış Adeti:Q, Toplam Tutar:T" başlığı,
+// ardından satırlar (her satır bir satış kaydı, sonunda Adisyon Tarihi GG.AA.HH:).
+// Suna: satış kaydı başına tutar başlıktan netmdür (kşçimali satır tutarı satırda değil),
+// dolayısıyla ürün toplamı, o ürünün gövdesindeki tarihli satır sayısına eşit dağıtılır.
+
+function num(s) {
   if (s == null) return 0;
   const str = String(s).trim();
-  const neg = str.startsWith('-');
-  const clean = str.replace(/^-/, '').replace(/\./g, '').replace(/,/g, '.');
-  const v = parseFloat(clean) || 0;
+  let neg = false;
+  if (str.startsWith('-')) { neg = true; }
+  const v = parseFloat(str.replace(/\./g, '').replace(/,/g, '.')) || 0;
   return neg ? -v : v;
 }
 
 export async function parseNarposUrun(pdfBuffer) {
+  const PDFParse = getPdf();
   const parser = new PDFParse({ data: pdfBuffer });
   const parsed = await parser.getText();
   const text = parsed.text || parsed;
-  const satirlar = text.split('\n').map((l) => l.trim()).filter(Boolean);
 
-  const dosyaAy = detectAy(text);          // '2026-02'
+  const dosyaAy = detectAy(text);       // '2026-02'
   const yil = dosyaAy ? dosyaAy.slice(0, 4) : '2026';
-  const ayNum = dosyaAy ? dosyaAy.slice(5) : null;
 
-  const birim = 100; // kuruş
-  const gunler = new Map(); // 'YYYY-MM-DD' → kuruş
+  // Ürün başlıkları: ad + toplam tutar
+  const heads = [];
+  const reHead = /Ürün Adı:\s*(.+?)\s*Satış Adeti:\s*[\d.,]+\s*,\s*Toplam Tutar:\s*([\d.,]+)/g;
+  let m;
+  while ((m = reHead.exec(text)) !== null) {
+    heads.push({ ad: m[1].trim(), tutar: num(m[2]) });
+  }
 
-  for (let raw of satirlar) {
-    // Tarih deseni: GG.AA. + saat (GG.AA. HH:)
-    const tm = raw.match(/(\d{1,2})\.(\d{1,2})\.\s+(\d{1,2}):/);
-    if (!tm) continue;
-    const [, g, ay, saat] = tm;
-    // Başlık satırına denk gelirse atla (gün+sıklık kurallı değil) — sadece satır içinde saat var
-    const tarih = `${yil}-${String(ay).padStart(2, '0')}-${String(g).padStart(2, '0')}`;
+  // Başlık pozisyonlarını bul (satır bazında)
+  const satirlar = text.split('\n').map((l) => l.trim()).filter(Boolean);
+  const headIdx = satirlar.map((l, i) => (/^Ürün Adı:/.test(l) ? i : -1)).filter((i) => i >= 0);
 
-    // Net tutar: departman etiketinden (Rest/Resto/PAKE) hemen önceki son sayı
-    const depM = raw.match(/[^\w](Rest|Resto|PAKE)\b/);
-    if (!depM) continue;
-    const oncesi = raw.slice(0, depM.index);
-    const nums = oncesi.match(/[\d][\d.,]*/g);
-    if (!nums || !nums.length) continue;
-    // son virgüllü değer = TL tutar (kuruş ondalığı)
-    let net = 0;
-    for (let i = nums.length - 1; i >= 0; i--) {
-      const c = numTl(nums[i]);
-      if (c >= 1) { net = Math.abs(c); break; }
+  const gunler = new Map(); // tarih → kuruş
+
+  for (let hi = 0; hi < heads.length; hi++) {
+    const basIdx = headIdx[hi];
+    const bitIdx = (hi + 1) < headIdx.length ? headIdx[hi + 1] : satirlar.length;
+    const body = satirlar.slice(basIdx + 1, bitIdx);
+    // gövdedeki tarihli satırlar (GG.AA. HH:)
+    const tarihler = [];
+    for (const l of body) {
+      const tm = l.match(/(\d{1,2})\.(\d{1,2})\.\s*\d{1,2}:/);
+      if (tm) {
+        const [, g, ay] = tm;
+        tarihler.push(`${yil}-${String(ay).padStart(2, '0')}-${String(g).padStart(2, '0')}`);
+      }
     }
-    if (!net) continue;
-    const kurus = Math.round(net * birim);
-    gunler.set(tarih, (gunler.get(tarih) || 0) + kurus);
+    if (!tarihler.length) continue;
+    const tutarK = Math.round(heads[hi].tutar * 100);
+    const pay = Math.floor(tutarK / tarihler.length);
+    const rem = tutarK % tarihler.length;
+    tarihler.forEach((t, k) => {
+      gunler.set(t, (gunler.get(t) || 0) + pay + (k < rem ? 1 : 0));
+    });
   }
 
   const gunluk = [...gunler.entries()].map(([tarih, kurus]) => ({
@@ -65,13 +79,10 @@ export async function parseNarposUrun(pdfBuffer) {
   })).sort((a, b) => a.tarih.localeCompare(b.tarih));
 
   const toplam = gunluk.reduce((s, g) => s + g.kurus, 0) / 100;
-  const urunSayisi = (text.match(/Ürün Adı:/g) || []).length;
-
-  return { gunluk, toplam, urunSayisi, dosyaAy };
+  return { gunluk, toplam, urunSayisi: heads.length, dosyaAy };
 }
 
 function detectAy(text) {
-  // En sık geçen GG.AA. → ay, yıl dosya başlığından (1.02.2026 ...)
   const m = text.match(/(\d{1,2})\.(\d{1,2})\.(\d{4})/);
   if (m) return `${m[3]}-${m[2]}`;
   return null;
