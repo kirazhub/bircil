@@ -34,6 +34,7 @@ export default function Adisyonlar() {
   return (
     <div className="page">
       <h2>Adisyonlar</h2>
+      <p className="muted">{list.length} kayıt · narpos günlük satışlar dahil</p>
       {err && <div className="err">{err}</div>}
       {canEdit && !showForm && <button className="btn" onClick={() => setShowForm(true)}>+ Adisyon</button>}
       {showForm && (
@@ -62,10 +63,11 @@ export default function Adisyonlar() {
           <div key={a.id} className="row">
             <div>
               <strong>{a.masa || '—'}</strong>
-              <span className="muted"> · {a.tarih} · {odemeLabel[a.odeme] || a.odeme}</span>
+              <span className="muted"> · {String(a.tarih).slice(0, 10)} · {odemeLabel[a.odeme] || '—'}</span>
               {a.garson && <span className="muted"> · {a.garson}</span>}
+              {a.source === 'narpos' && <span className="tag">NarPOS</span>}
             </div>
-            <div><strong>{fmtTL(a.amount)}</strong></div>
+            <div><strong>{fmtTL(Number(a.amount))}</strong></div>
           </div>
         ))}
       </div>

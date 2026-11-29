@@ -24,8 +24,19 @@ router.get('/', async (req, res) => {
      LIMIT $${params.length - 1} OFFSET $${params.length}`,
     params
   );
-  res.json({ adisyonlar: r.rows, total: r.rowCount });
+  res.json({ adisyonlar: r.rows.map(mapAdisyon), total: r.rowCount });
 });
+
+function mapAdisyon(a) {
+  return {
+    ...a,
+    amount: Number(a.amount),
+    discount: Number(a.discount ?? 0),
+    iptal: Number(a.iptal ?? 0),
+    ikram: Number(a.ikram ?? 0),
+    kalem_toplam: a.kalem_toplam == null ? null : Number(a.kalem_toplam),
+  };
+}
 
 // GET /api/adisyonlar/:id (kalemlerle)
 router.get('/:id', async (req, res) => {
