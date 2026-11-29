@@ -186,7 +186,7 @@ router.get('/dashboard', async (_req, res) => {
   );
   // Net kârlılık (KDV düşülmüş): satış − (malzeme tahmini + sabit giderler) − satış×KDV
   // Yıl başından (Ocak) bugüne kümülatif kârlılık
-  const yilbas = query(
+  const yilbas = await query(
     `SELECT n.ay, n.toplam/100 AS satis, COALESCE(m.malzeme/100,0) AS malzeme,
             COALESCE(s.personel/100,0) AS personel, COALESCE(s.sgk/100,0) AS sgk,
             COALESCE(s.kira/100,0) AS kira, COALESCE(s.elektrik_su_gaz/100,0) AS elektrik,
