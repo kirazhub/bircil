@@ -184,15 +184,18 @@ router.get('/dashboard', async (_req, res) => {
   const bugun = await query(
     `SELECT COALESCE(SUM(amount - COALESCE(discount,0) - COALESCE(iptal,0)),0)::bigint AS ciro FROM adisyonlar WHERE tarih = CURRENT_DATE`
   );
-  // Son 4 ay + bu ay için satış (NarPOS) ve kârlılık taslağı
+  // Net kârlılık: satış − (malzeme tahmini + sabit giderler) — PDF raporu metodolojisi
   const karlilik = await query(
-    `SELECT ay, toplam/100 AS satis,
-            (SELECT COALESCE(SUM(amount)/100,0) FROM transactions t
-              WHERE t.kind='debit'
-                AND t.entry_date BETWEEN n.bas::date AND COALESCE(n.bit,n.bas)::date
-                AND t.class NOT IN ('iç_aktarım','nakit')) AS gider
+    `SELECT n.ay, n.toplam/100 AS satis,
+            COALESCE(m.malzeme/100, 0) AS malzeme,
+            COALESCE(s.personel/100, 0) AS personel,
+            COALESCE(s.sgk/100, 0) AS sgk,
+            COALESCE(s.kira/100, 0) AS kira,
+            COALESCE(s.elektrik_su_gaz/100, 0) AS elektrik
      FROM narpos_aylik n
-     ORDER BY ay DESC LIMIT 6`
+     LEFT JOIN malzeme_tahmini m ON m.ay = n.ay
+     CROSS JOIN LATERAL (SELECT * FROM sabit_giderler ORDER BY updated_at DESC LIMIT 1) s
+     ORDER BY n.ay DESC LIMIT 6`
   );
   // Her hesabın son bakiyesi (en son balance_after)
   const sonBakiye = await query(
@@ -208,14 +211,23 @@ router.get('/dashboard', async (_req, res) => {
     acikUyari: acik.rows[0].n,
     bekleyenKayit: bekleyen.rows[0].n,
     bugunCiro: bugun.rows[0].ciro / 100,
-    karlilik: karlilik.rows.map((r) => ({
-      ay: r.ay,
-      satis: Number(r.satis),
-      gider: Number(r.gider),
-      // brüt kâr = satış - operasyonel gider; oran = kâr/satış
-      brutKar: Math.max(0, Number(r.satis) - Number(r.gider)),
-      oran: r.satis ? ((Number(r.satis) - Number(r.gider)) / Number(r.satis) * 100) : 0,
-    })),
+    karlilik: karlilik.rows.map((r) => {
+      const gider = Number(r.malzeme || 0) + Number(r.personel || 0) + Number(r.sgk || 0) + Number(r.kira || 0) + Number(r.elektrik || 0);
+      const satis = Number(r.satis);
+      const kar = satis - gider;
+      return {
+        ay: r.ay,
+        satis,
+        gider,
+        malzeme: Number(r.malzeme || 0),
+        personel: Number(r.personel || 0),
+        sgk: Number(r.sgk || 0),
+        kira: Number(r.kira || 0),
+        elektrik: Number(r.elektrik || 0),
+        brutKar: kar,
+        oran: satis ? (kar / satis * 100) : 0,
+      };
+    }),
   });
 });
 

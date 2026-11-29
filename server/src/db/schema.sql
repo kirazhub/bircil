@@ -252,4 +252,26 @@ CREATE TABLE IF NOT EXISTS narpos_aylik (
   imported_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+-- Kârlılık için ay bazlı malzeme tahmini (PDF raporundan; Birçil, aylık)
+CREATE TABLE IF NOT EXISTS malzeme_tahmini (
+  ay          TEXT PRIMARY KEY,            -- '2026-10'
+  malzeme     BIGINT NOT NULL,             -- tahmini malzeme maliyeti, kuruş
+  kaynak      TEXT NOT NULL DEFAULT 'pdf', -- 'pdf' | 'hesaplama'
+  updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Sabit aylık giderler (işletme sahibi bildirimi; tek satır, tüm aylar için)
+CREATE TABLE IF NOT EXISTS sabit_giderler (
+  id                  UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  personel            BIGINT NOT NULL DEFAULT 0,   -- aylık personel, kuruş
+  sgk                 BIGINT NOT NULL DEFAULT 0,   -- aylık SGK, kuruş
+  kira                BIGINT NOT NULL DEFAULT 0,   -- aylık kira, kuruş
+  elektrik_su_gaz     BIGINT NOT NULL DEFAULT 0,   -- aylık elektrik/su/gaz, kuruş
+  note                TEXT,
+  updated_at          TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+INSERT INTO sabit_giderler(personel, sgk, kira, elektrik_su_gaz, note)
+VALUES (200747900, 110000000, 100000000, 26990000, 'Birçil aylık sabit giderler (PDF raporu)')
+ON CONFLICT DO NOTHING;
+
 COMMIT;

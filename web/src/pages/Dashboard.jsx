@@ -58,7 +58,7 @@ export default function Dashboard() {
       )}
 
       <div className="section">
-        <h3>Kârlılık (Aylık — Satış vs Operasyonel Gider)</h3>
+        <h3>Kârlılık — Net (Satış − Malzeme − Personel − SGK − Kira − Elektrik)</h3>
         <div className="list">
           {dash.karlilik.map((k) => (
             <div key={k.ay} className="row kar">
@@ -70,7 +70,7 @@ export default function Dashboard() {
                 <div className={'kar-oran ' + (k.oran >= 0 ? 'pos' : 'neg')}>
                   %{(k.oran > 0 ? '+' : '')}{k.oran.toFixed(1)}
                 </div>
-                <div className="muted">{fmtTL(k.brutKar)} brüt</div>
+                <div className="muted">{fmtTL(k.brutKar)} net</div>
               </div>
             </div>
           ))}
