@@ -22,3 +22,6 @@ server/test/fixtures/*.xlsx
 # Geçmiş veri (hassas) — repoya ASLA girmemeli
 **/enriched*.json
 **/master_ozet.json
+# Deploy geçici verisi
+*.sql.gz
+*.sql
