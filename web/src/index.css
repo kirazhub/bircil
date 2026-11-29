@@ -80,6 +80,21 @@ body {
 .karlilik-row { display: flex; gap: 12px; flex-wrap: wrap; margin: 8px 0; }
 .karlilik-row div { font-size: 13px; }
 .karlilik-net { display: flex; align-items: center; justify-content: space-between; margin-top: 6px; font-size: 16px; }
+.malzeme-oran { color: var(--brand-dark); font-weight: 600; }
+
+/* Kârlılık grafiği (mobil) */
+.kar-grafik { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 10px 8px; margin-bottom: 10px; }
+.bar-row { display: flex; align-items: stretch; gap: 4px; height: 130px; }
+.bar-col { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.bar-top { height: 20px; display: flex; align-items: flex-end; justify-content: center; }
+.bar-net { font-size: 9px; font-weight: 700; }
+.bar-net.pos { color: var(--green); }
+.bar-net.neg { color: var(--red); }
+.bar-track { flex: 1; background: #f1f5f9; border-radius: 4px; position: relative; overflow: hidden; }
+.bar-fill { position: absolute; bottom: 0; left: 0; right: 0; background: linear-gradient(180deg, #34d399, #0f766e); border-radius: 4px; }
+.bar-col:nth-child(even) .bar-fill { background: linear-gradient(180deg, #fbbf24, #d97706); }
+.bar-ay { font-size: 9px; text-align: center; color: var(--muted); margin-top: 3px; }
+.bar-legend { font-size: 10px; text-align: center; margin-top: 6px; }
 
 /* Lists */
 .list { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }

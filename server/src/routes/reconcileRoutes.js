@@ -271,10 +271,12 @@ router.get('/dashboard', async (_req, res) => {
       kdv: yb.kdv,
       netKar: yb.satis - yb.gider - yb.kdv,
       oran: yb.satis ? ((yb.satis - yb.gider - yb.kdv) / yb.satis * 100) : 0,
+      malzemeOran: yb.satis ? ((yb.malzeme / yb.satis) * 100) : 0,
     },
     karlilik: karlilik.rows.map((r) => {
       const satis = Number(r.satis);
-      const gider = Number(r.malzeme || 0) + Number(r.personel || 0) + Number(r.sgk || 0) + Number(r.kira || 0) + Number(r.elektrik || 0);
+      const malzeme = Number(r.malzeme || 0);
+      const gider = malzeme + Number(r.personel || 0) + Number(r.sgk || 0) + Number(r.kira || 0) + Number(r.elektrik || 0);
       const kdvOrani = Number(r.kdv_orani) || 0;
       const kdv = satis * kdvOrani;                       // satışın içindeki KDV
       const kar = satis - gider - kdv;                    // KDV düşülmüş net kâr
@@ -284,7 +286,8 @@ router.get('/dashboard', async (_req, res) => {
         gider,
         kdv,
         kdvOrani,
-        malzeme: Number(r.malzeme || 0),
+        malzeme: malzeme,
+        malzemeOran: satis ? ((malzeme / satis) * 100) : 0,
         personel: Number(r.personel || 0),
         sgk: Number(r.sgk || 0),
         kira: Number(r.kira || 0),
