@@ -1,6 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { api } from '../api.js';
+import { api, fmtTL } from '../api.js';
+
+function hesapBakiyesi(a) {
+  const b = a.son_bakiye ?? a.opening_balance;
+  return (Number(b) / 100).toLocaleString('tr-TR', { maximumFractionDigits: 2 });
+}
 
 export default function Dashboard() {
   const [dash, setDash] = useState(null);
@@ -30,26 +35,47 @@ export default function Dashboard() {
           <div className="card-value">{dash.bekleyenKayit}</div>
         </div>
         <div className="card">
-          <div className="card-label">Hesaplar</div>
+          <div className="card-label">Hesap</div>
           <div className="card-value">{dash.accounts.length}</div>
         </div>
       </div>
 
       {dash.accounts.length > 0 && (
         <div className="section">
-          <h3>Hesaplar</h3>
+          <h3>Hesaplar ve Bakiyeler</h3>
           <div className="list">
             {dash.accounts.map((a) => (
               <div key={a.id} className="row">
                 <div>
-                  <strong>{a.bank}</strong> <span className="muted">{a.code}</span>
+                  <strong>{a.bank}</strong> <span className="muted"> · {a.code}</span>
+                  {a.account_type === 'pos_bloke' && <span className="tag">POS</span>}
                 </div>
-                <div className="muted">Açılış: {(a.opening_balance / 100).toLocaleString('tr-TR')} TL</div>
+                <div className="bal">{a.son_bakiye == null ? '—' : hesapBakiyesi(a) + ' TL'}</div>
               </div>
             ))}
           </div>
         </div>
       )}
+
+      <div className="section">
+        <h3>Kârlılık (Aylık — Satış vs Operasyonel Gider)</h3>
+        <div className="list">
+          {dash.karlilik.map((k) => (
+            <div key={k.ay} className="row kar">
+              <div>
+                <strong>{k.ay.replace('-', ' ')}</strong>
+                <div className="muted">Satış {fmtTL(k.satis)} · Gider {fmtTL(k.gider)}</div>
+              </div>
+              <div className="kar-right">
+                <div className={'kar-oran ' + (k.oran >= 0 ? 'pos' : 'neg')}>
+                  %{(k.oran > 0 ? '+' : '')}{k.oran.toFixed(1)}
+                </div>
+                <div className="muted">{fmtTL(k.brutKar)} brüt</div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
 
       <div className="quick">
         <Link className="btn" to="/yukle">📥 Banka Dekontu Yükle</Link>

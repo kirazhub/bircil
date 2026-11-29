@@ -180,15 +180,42 @@ router.get('/dashboard', async (_req, res) => {
   const accounts = await query('SELECT id, bank, code, opening_balance FROM accounts WHERE is_active');
   const acik = await query(`SELECT COUNT(*)::int AS n FROM uyarilar WHERE status = 'acik'`);
   const bekleyen = await query(`SELECT COUNT(*)::int AS n FROM transactions WHERE pending = TRUE`);
-  // bugünün adisyon toplamı
+  // bugünün adisyon toplamı (elle girilen + narpos yok günlük → adisyon tablosundan)
   const bugun = await query(
     `SELECT COALESCE(SUM(amount - COALESCE(discount,0) - COALESCE(iptal,0)),0)::bigint AS ciro FROM adisyonlar WHERE tarih = CURRENT_DATE`
   );
+  // Son 4 ay + bu ay için satış (NarPOS) ve kârlılık taslağı
+  const karlilik = await query(
+    `SELECT ay, toplam/100 AS satis,
+            (SELECT COALESCE(SUM(amount)/100,0) FROM transactions t
+              WHERE t.kind='debit'
+                AND t.entry_date BETWEEN n.bas::date AND COALESCE(n.bit,n.bas)::date
+                AND t.class NOT IN ('iç_aktarım','nakit')) AS gider
+     FROM narpos_aylik n
+     ORDER BY ay DESC LIMIT 6`
+  );
+  // Her hesabın son bakiyesi (en son balance_after)
+  const sonBakiye = await query(
+    `SELECT DISTINCT ON (account_id) account_id, balance_after
+     FROM transactions
+     ORDER BY account_id, entry_date DESC, created_at DESC`
+  );
+  const bakiyeMap = {};
+  sonBakiye.rows.forEach((r) => { bakiyeMap[r.account_id] = r.balance_after; });
+
   res.json({
-    accounts: accounts.rows.length ? accounts.rows : [],
+    accounts: accounts.rows.map((a) => ({ ...a, son_bakiye: bakiyeMap[a.id] ?? a.opening_balance })),
     acikUyari: acik.rows[0].n,
     bekleyenKayit: bekleyen.rows[0].n,
     bugunCiro: bugun.rows[0].ciro / 100,
+    karlilik: karlilik.rows.map((r) => ({
+      ay: r.ay,
+      satis: Number(r.satis),
+      gider: Number(r.gider),
+      // brüt kâr = satış - operasyonel gider; oran = kâr/satış
+      brutKar: Math.max(0, Number(r.satis) - Number(r.gider)),
+      oran: r.satis ? ((Number(r.satis) - Number(r.gider)) / Number(r.satis) * 100) : 0,
+    })),
   });
 });
 

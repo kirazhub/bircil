@@ -12,8 +12,11 @@ export default function Accounts() {
 
   async function load() {
     try {
-      const r = await api.get('/accounts');
-      setAccounts(r.accounts);
+      const r = await Promise.all([api.get('/accounts'), api.get('/dashboard')]);
+      // son bakiye haritası dashboard'dan
+      const bal = {};
+      r[1].accounts.forEach((a) => { bal[a.id] = a.son_bakiye; });
+      setAccounts(r[0].accounts.map((a) => ({ ...a, son_bakiye: bal[a.id] })));
     } catch (e) { setErr(e.message); }
   }
   useEffect(() => { load(); }, []);
@@ -65,7 +68,9 @@ export default function Accounts() {
               {a.code && <span className="muted"> · {a.code}</span>}
               {a.account_type === 'pos_bloke' && <span className="tag">POS</span>}
             </div>
-            <div className="muted">Açılış: {(a.opening_balance / 100).toLocaleString('tr-TR')} TL</div>
+            <div className="bal">
+              {a.son_bakiye != null ? (a.son_bakiye / 100).toLocaleString('tr-TR', { maximumFractionDigits: 2 }) + ' TL' : '—'}
+            </div>
           </div>
         ))}
       </div>

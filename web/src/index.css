@@ -97,6 +97,14 @@ body {
 .sev.lw { background: #dbeafe; color: #1e40af; }
 
 .muted { color: var(--muted); font-size: 12px; }
+.bal { font-weight: 700; font-size: 15px; }
+
+/* Kârlılık */
+.row.kar { align-items: center; }
+.kar-right { text-align: right; }
+.kar-oran { font-size: 20px; font-weight: 800; }
+.kar-oran.pos { color: var(--green); }
+.kar-oran.neg { color: var(--red); }
 .tag { font-size: 11px; background: #e2e8f0; padding: 2px 6px; border-radius: 6px; margin-left: 6px; }
 .tag.off { background: #fee2e2; color: var(--red); }
 
