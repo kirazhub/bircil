@@ -92,6 +92,7 @@ router.get('/contacts/rapor', async (_req, res) => {
             COALESCE(SUM(t.amount) FILTER (WHERE t.kind='debit'),0)::bigint AS toplam_cikis,
             COALESCE(SUM(t.amount) FILTER (WHERE t.kind='credit'),0)::bigint AS toplam_giris,
             COALESCE(SUM(t.amount) FILTER (WHERE t.kind='debit' AND t.suspicious),0)::bigint AS supheli_cikis,
+            COUNT(t.id) FILTER (WHERE t.kind='debit' AND t.suspicious)::int AS supheli_islem,
             MIN(t.entry_date) AS ilk,
             MAX(t.entry_date) AS son
      FROM contacts c
@@ -106,6 +107,60 @@ router.get('/contacts/rapor', async (_req, res) => {
     supheli_cikis: Number(k.supheli_cikis || 0),
     net: Number(k.toplam_cikis || 0) - Number(k.toplam_giris || 0),
   })) });
+});
+
+// GET /api/contacts/:id — tek kontak detayı + hareketleri + kanal dağılımı
+router.get('/contacts/:id', async (req, res) => {
+  const contact = await query('SELECT * FROM contacts WHERE id=$1', [req.params.id]);
+  if (!contact.rows.length) return res.status(404).json({ error: 'Kontak bulunamadı' });
+  const c = contact.rows[0];
+
+  const yillik = await query(
+    `SELECT EXTRACT(YEAR FROM entry_date)::int AS yil,
+            COALESCE(SUM(amount) FILTER (WHERE t.kind='debit'),0)::bigint AS cikis,
+            COALESCE(SUM(amount) FILTER (WHERE t.kind='credit'),0)::bigint AS giris,
+            COUNT(*)::int AS islem
+     FROM transactions t WHERE t.contact_id=$1
+     GROUP BY 1 ORDER BY 1`,
+    [c.id]
+  );
+
+  const kanal = await query(
+    `SELECT
+       COALESCE(SUM(amount) FILTER (WHERE kind='debit' AND raw->>'kind' IN ('HVL','EFT_OUT','FAST_OUT')),0)::bigint AS havale,
+       COALESCE(SUM(amount) FILTER (WHERE kind='debit' AND raw->>'kind' LIKE 'CASH%'),0)::bigint AS nakit_cek,
+       COALESCE(SUM(amount) FILTER (WHERE kind='debit' AND class='kart_ödeme'),0)::bigint AS kart_odeme
+     FROM transactions WHERE contact_id=$1`,
+    [c.id]
+  );
+
+  const hareketler = await query(
+    `SELECT t.id, t.entry_date, t.amount, t.kind, t.description, t.class, t.note,
+            t.suspicious, t.pending, a.bank, a.code AS acc_code
+     FROM transactions t LEFT JOIN accounts a ON a.id=t.account_id
+     WHERE t.contact_id=$1
+     ORDER BY t.entry_date DESC, t.created_at DESC
+     LIMIT 500`,
+    [c.id]
+  );
+
+  const toplam = hareketler.rows.reduce(
+    (s, t) => {
+      if (t.kind === 'debit') s.cikis += Number(t.amount);
+      else s.giris += Number(t.amount);
+      if (t.kind === 'debit' && t.suspicious) s.supheli += Number(t.amount);
+      return s;
+    },
+    { cikis: 0, giris: 0, supheli: 0 }
+  );
+
+  res.json({
+    contact: c,
+    toplam,
+    yillik: yillik.rows.map((y) => ({ ...y, cikis: Number(y.cikis), giris: Number(y.giris) })),
+    kanal: { havale: Number(kanal.rows[0].havale), nakit_cek: Number(kanal.rows[0].nakit_cek), kart_odeme: Number(kanal.rows[0].kart_odeme) },
+    hareketler: hareketler.rows.map((t) => ({ ...t, amount: Number(t.amount) })),
+  });
 });
 
 // POST /api/contacts

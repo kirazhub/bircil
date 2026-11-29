@@ -105,6 +105,21 @@ body {
 .kar-oran { font-size: 20px; font-weight: 800; }
 .kar-oran.pos { color: var(--green); }
 .kar-oran.neg { color: var(--red); }
+
+/* Kontak detay */
+.kontak { background: var(--card); border: 1px solid var(--line); border-radius: 12px; }
+.kontak.suspicious { border-color: var(--red); }
+.kontak .row.clickable { cursor: pointer; }
+.kontak .row.clickable:active { background: #f1f5f9; }
+.kontak-detay { border-top: 1px solid var(--line); padding: 12px; }
+.detay-kart { margin-bottom: 8px; }
+.kontak-detay h4 { font-size: 13px; margin: 12px 0 6px; color: var(--ink); }
+.kanal { display: flex; flex-wrap: wrap; gap: 8px; font-size: 13px; }
+.kanal span { background: #f1f5f9; padding: 6px 10px; border-radius: 8px; }
+.list.tiny { gap: 4px; }
+.tiny-row { padding: 8px; }
+.row.yil { align-items: center; gap: 12px; padding: 8px 12px; }
+.row.yil span:last-child { color: var(--red); font-weight: 700; }
 .tag { font-size: 11px; background: #e2e8f0; padding: 2px 6px; border-radius: 6px; margin-left: 6px; }
 .tag.off { background: #fee2e2; color: var(--red); }
 
